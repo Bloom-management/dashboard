@@ -1,0 +1,12 @@
+/* Add-listing dialog: one shell for the owner wizard and the admin "Add listing" form, in every hub and at every width. */
+:is(.bloom-owner,.bloom-cleaner) dialog.owner-create-dialog { box-sizing:border-box; width:min(640px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 48px); overflow-y:auto; border-radius:var(--r-lg,24px); padding:0; background:#fff; }
+:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog .owner-create-body { padding:64px 28px 28px; }
+:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog .owner-create-body > h2 { margin:0 0 8px; }
+:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog .owner-create-step { margin:0 0 16px; color:#6f6c63; font-size:14px; }
+:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog .owner-create-fields { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; border:0; padding:0; margin:0; min-width:0; }
+:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog .owner-create-fields > *,:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog .owner-create-fields fieldset { min-width:0; }
+:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog .owner-create-fields label { display:grid; gap:8px; }
+:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog .owner-create-fields:disabled { opacity:.7; }
+:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog > .detail-close { position:absolute; top:16px; right:16px; left:auto; display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; padding:0; margin:0; border:0; border-radius:50%; background:#efebe1; color:#4a4538; cursor:pointer; }
+:is(.bloom-owner,.bloom-cleaner) .owner-create-dialog > .detail-close:hover { background:#e5e0d6; }
+@media(max-width:600px) { :is(.bloom-owner,.bloom-cleaner) .owner-create-dialog .owner-create-body { padding:60px 20px 24px; } }

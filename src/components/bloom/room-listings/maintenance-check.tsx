@@ -64,7 +64,8 @@ function IssueNote({item,job,user,integration,initial,disabled}:{item:RoomSupply
 
 /** The whole-home maintenance cards, adapted for rooms: pick a unit or Shared, then mark each item. */
 /** `wholeHome`: an entire home's own checks, shown under the standard checklist (no Room/Shared split or item notes). */
-export function RoomMaintenanceCheck({rooms,job,user,integration,startedAt,disabled=false,wholeHome=false}:{rooms:{propertyId:string;identifier:string}[];job:CleanerJob;user:SessionUser;integration:BloomIntegration;startedAt:string|null;disabled?:boolean;wholeHome?:boolean}){
+/** `sharedOnly`: general cleanings check the house's shared items only. */
+export function RoomMaintenanceCheck({rooms,job,user,integration,startedAt,disabled=false,wholeHome=false,sharedOnly=false}:{rooms:{propertyId:string;identifier:string}[];job:CleanerJob;user:SessionUser;integration:BloomIntegration;startedAt:string|null;disabled?:boolean;wholeHome?:boolean;sharedOnly?:boolean}){
  const jobId=job.id;
  // Item notes belong to house visits; entire-home checks have none.
  const loadNotes=useCallback((signal:AbortSignal)=>wholeHome?Promise.resolve<Record<string,string>>({}):loadIssueNotes(jobId,signal),[jobId,wholeHome]);
@@ -76,7 +77,7 @@ export function RoomMaintenanceCheck({rooms,job,user,integration,startedAt,disab
  const items=useResource(load,true);
  const [saving,setSaving]=useState<string>(),[error,setError]=useState<unknown>();
  const [chosen,setChosen]=useState<Record<string,Status>>({});
- const scope=wholeHome?'room':scopeChoice??(items.data?.some(item=>item.kind==='maintenance'&&item.scope==='room')===false?'shared':'room');
+ const scope=wholeHome?'room':sharedOnly?'shared':scopeChoice??(items.data?.some(item=>item.kind==='maintenance'&&item.scope==='room')===false?'shared':'room');
  const visible=items.data?.filter(item=>item.kind==='maintenance'&&item.scope===scope)??[];
  async function choose(item:RoomSupplyItem,status:Status){
   if(saving||disabled)return;
@@ -86,7 +87,7 @@ export function RoomMaintenanceCheck({rooms,job,user,integration,startedAt,disab
   finally{setSaving(undefined);}
  }
  return <div className={styles.houseItems}>
-  {!wholeHome&&<div className={styles.choices}>{(['room','shared'] as const).map(s=><button type="button" aria-pressed={scope===s} key={s} onClick={()=>setScope(s)}><Icon name={s==='room'?'grid':'house'} size={28}/><strong>{s==='room'?'Room':'Shared'}</strong></button>)}</div>}
+  {!wholeHome&&!sharedOnly&&<div className={styles.choices}>{(['room','shared'] as const).map(s=><button type="button" aria-pressed={scope===s} key={s} onClick={()=>setScope(s)}><Icon name={s==='room'?'grid':'house'} size={28}/><strong>{s==='room'?'Room':'Shared'}</strong></button>)}</div>}
   {scope==='room'&&rooms.length>1&&<RoomPicker rooms={rooms} value={propertyId} onChange={setRoom} disabled={!!saving}/>}
   {items.loading&&!items.data?<Loading/>:items.error?<ErrorNotice error={items.error} retry={items.reload}/>:<div className="maintenance-mobile-stack">
    {visible.map(item=>{

@@ -35,3 +35,4 @@ button.issueCard.issueCard[aria-expanded=true] { border-color:#b85563; }
 .card.card .cover { margin-bottom:12px; border-radius:16px; }
 .card.card > :not(.cover) { padding-inline:6px; }
 .card.card:hover { box-shadow:0 4px 14px #302f261a; }
+.roomInstructions{display:grid;gap:4px;padding-top:10px}.roomInstructions p{margin:0;white-space:pre-line}

@@ -1,4 +1,5 @@
 import type {CleaningManagement} from './cleaning-teams';
+import type {CleanerJob} from './index';
 export type CalendarAddProperty = {
  id:string;name:string;timezone:string;defaultStartTime:string;defaultEndTime:string;
  management:CleaningManagement;bloomApproved:boolean;bloomAvailable:boolean;bloomRequestStatus:string;
@@ -12,6 +13,10 @@ export type CalendarAddCleaning={
  id:string;propertyId:string;propertyName:string;timezone:string;date:string;startTime:string;endTime:string;
  management:CleaningManagement;eligibleForCheckout:boolean;status:'open'|'completed'|'cancelled';eligibleToMove:boolean;version:number;
  assignedCleaners:{id:string;name:string}[];
+ /** Set for grouped room visits. */
+ houseId?:string|null;
+ /** The shared job record, so owners open the same day and job dialogs as admins and cleaners. Owner calendar only. */
+ job?:CleanerJob;
 };
 export type CalendarAddAvailability={propertyId:string;timezone:string;from:string;to:string;
  stays:{id:string;startDate:string;endDate:string;label:string}[];cleanings:CalendarAddCleaning[];

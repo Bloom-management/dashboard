@@ -16,7 +16,7 @@ import {ButtonContent} from '../button-content';
 import {GuestComment} from '../guest-comment';
 import {useJobTeam} from '../cleaner-identity';
 import {JobMaintenance,JobSupplies} from '../maintenance';
-import {AccessInfo} from '../access-info';
+import {AccessInfo,SharedEntryCard} from '../access-info';
 import {JobDetailsDialog,JobReferenceDialog,ReferenceButton,ReferenceIcon} from '../job-reference';
 import styles from '../cleaner-journey.module.css';
 import roomStyles from './drafts.module.css';
@@ -42,6 +42,8 @@ export function RoomFinishDialog({visit,user,integration,onBack,onClose,onUpdate
  useEffect(()=>{heading.current?.focus({preventScroll:true});},[draft.step]);
  const included=current.rooms.filter(r=>r.included),index=({photos:0,supplies:1,maintenance:2,guest:3} as const)[draft.step];
  const selected=included.find(r=>r.propertyId===room)?.propertyId??included[0]?.propertyId;
+ // General cleanings reach the shared items through the visit's anchor listing.
+ const general=!!current.job.generalCleaning,itemRooms=general?[{propertyId:current.job.propertyId,identifier:'Shared'}]:included;
  const spaces=current.spaces.filter(s=>room==='shared'?s.scope==='shared':s.propertyId===selected);
  const frozen=busy||!!draft.pending||current.job.reviewRequired||!hydrated;
  const outstanding=!current.completion.photos||!current.completion.supplies||!current.completion.maintenance||current.spaces.some(s=>!s.done);
@@ -94,8 +96,8 @@ export function RoomFinishDialog({visit,user,integration,onBack,onClose,onUpdate
    <header data-modal-header className={styles.heading}><div className={styles.headingRow}><span className={styles.kicker}>Finish cleaning · Step {index+1} of 4</span><button type="button" className={`bloom-button secondary ${styles.detailsButton}`} aria-haspopup="dialog" onClick={()=>setDetailsOpen(true)}>Job details and rates</button></div><h1 ref={heading} tabIndex={-1}>{titles[draft.step]}</h1><p>Your team shares the same room photos. Either assigned cleaner can submit for everyone.</p><CompletionSteps current={index}/></header>
    <div className={styles.content}>
     {draft.step==='photos'?<><RoomPicker rooms={included} value={room==='shared'?'shared':selected??''} onChange={setRoom} shared disabled={busy}/><Photos job={current.job} user={user} integration={integration} rooms={spaces} locked={frozen} onPendingChange={setUploading}/><label className={styles.notes}>Cleaning notes (optional)<textarea maxLength={1500} disabled={frozen} value={draft.notes} onChange={e=>setDraft(d=>({...d,notes:e.target.value}))}/></label><p>Add context about the room photos or anything the owner should know.</p></>:
-    draft.step==='supplies'?<RoomSupplyCheck rooms={included} jobId={current.job.id} startedAt={current.startedAt} disabled={frozen}/>:
-    draft.step==='maintenance'?<RoomMaintenanceCheck rooms={included} job={current.job} user={user} integration={integration} startedAt={current.startedAt} disabled={frozen}/>:
+    draft.step==='supplies'?<RoomSupplyCheck rooms={itemRooms} sharedOnly={general} jobId={current.job.id} startedAt={current.startedAt} disabled={frozen}/>:
+    draft.step==='maintenance'?<RoomMaintenanceCheck rooms={itemRooms} sharedOnly={general} job={current.job} user={user} integration={integration} startedAt={current.startedAt} disabled={frozen}/>:
     <fieldset className={styles.guestReview} disabled={frozen}><legend>Condition after checkout</legend><p>Rate the condition the guest left the property in. This review stays in Bloom.</p><GuestStars value={draft.rating} disabled={frozen} onChange={rating=>setDraft(d=>({...d,rating:Math.ceil(rating)}))}/><p>1 · Poor condition &nbsp; 5 · Excellent condition</p><GuestComment job={current.job} user={user} integration={integration} disabled={frozen} onPendingChange={setUploading} value={draft.comment} onChange={comment=>setDraft(d=>({...d,comment}))}/></fieldset>}
     {error!=null&&<ErrorNotice error={error}/>}
     <ReferenceButton onClick={()=>setReferenceOpen(true)}/>
@@ -108,13 +110,15 @@ export function RoomFinishDialog({visit,user,integration,onBack,onClose,onUpdate
     {draft.step==='guest'&&outstanding&&teammate?<button type="button" className="bloom-button" disabled={busy||uploading||!!handoffMessage||current.job.reviewRequired} onClick={()=>void askTeammate()}>{busy?'Sending…':handoffMessage?'Teammate notified':'Ask teammate to finish'}</button>:draft.step==='guest'?<button type="button" className="bloom-button" disabled={busy||uploading||!draft.rating||current.job.reviewRequired} onClick={()=>void finish()}>{busy?'Submitting…':draft.pending?'Retry completion':'Complete cleaning'}</button>:<button type="button" className="bloom-button" disabled={frozen||uploading} onClick={()=>void next()}><ButtonContent icon={<Icon name="arrow-right"/>}>Continue</ButtonContent></button>}
    </footer>
   </section></div>
-  {referenceOpen&&<JobReferenceDialog propertyName={current.job.propertyName} step={referenceStep} onStep={setReferenceStep} onClose={()=>setReferenceOpen(false)} access={<RoomAccess rooms={included}/>} supplies={<><h3><ReferenceIcon supplies/>Supplies at this property</h3><JobSupplies jobId={current.job.id} compact={false}/></>} maintenance={<><h3>Maintenance</h3><p>Last reported condition · Unreported items have not been checked.</p><JobMaintenance jobId={current.job.id}/></>}/>}
+  {referenceOpen&&<JobReferenceDialog propertyName={current.job.propertyName} step={referenceStep} onStep={setReferenceStep} onClose={()=>setReferenceOpen(false)} access={<RoomAccess rooms={included} visit={current}/>} supplies={<><h3><ReferenceIcon supplies/>Supplies at this property</h3><JobSupplies jobId={current.job.id} compact={false}/></>} maintenance={<><h3>Maintenance</h3><p>Last reported condition · Unreported items have not been checked.</p><JobMaintenance jobId={current.job.id}/></>}/>}
   {detailsOpen&&<JobDetailsDialog job={current.job} user={user} started team={team} now={Date.now()} onClose={()=>setDetailsOpen(false)}/>}
  </Modal>;
 }
 
 /** Each unit keeps its own entry details, so access info is chosen per room. */
-export function RoomAccess({rooms}:{rooms:RoomVisit['rooms']}){
+/** Each included room's access; a general cleaning shows only the house's shared entry. */
+export function RoomAccess({rooms,visit}:{rooms:RoomVisit['rooms'];visit?:RoomVisit}){
  const [room,setRoom]=useState(rooms[0]?.propertyId??'');
+ if(visit?.job.generalCleaning)return <div className={roomStyles.houseItems}><h3><ReferenceIcon/>Access info</h3><SharedEntryCard entry={visit.sharedEntry??null}/></div>;
  return <div className={roomStyles.houseItems}><h3><ReferenceIcon/>Access info</h3>{rooms.length>1&&<RoomPicker rooms={rooms} value={room} onChange={setRoom}/>}{room?<AccessInfo key={room} propertyId={room}/>:<p>No rooms are included in this visit.</p>}</div>;
 }

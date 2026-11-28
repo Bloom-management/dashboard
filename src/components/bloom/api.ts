@@ -5,12 +5,12 @@ export class ApiError extends Error {
 }
 
 /** Cookie-authenticated same-origin only. Never accepts a role, user ID or token from the UI. */
-export async function request<T>(path: string, options: { body?: unknown; key?: string; signal?: AbortSignal } = {}): Promise<T> {
+export async function request<T>(path: string, options: { body?: unknown; key?: string; signal?: AbortSignal; method?: 'POST' | 'PUT' | 'DELETE' } = {}): Promise<T> {
   const mutation = options.body !== undefined;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
-      method: mutation ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+      method: mutation ? options.method ?? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
       signal: options.signal,
       headers: mutation ? { 'Content-Type': 'application/json', 'Idempotency-Key': options.key ?? crypto.randomUUID() } : undefined,
       body: mutation ? JSON.stringify(options.body) : undefined,

@@ -1,0 +1,118 @@
+/* On-call desktop UI. Uses tokens from src/styles/bloom-theme.css. Adapted from the on-call handoff:
+   week buttons are placed on measured calendar rows (see OnCallColumn) instead of fixed --ocr-row-h values. */
+
+/* Wrapper around the property rail so the edge tab is not clipped by the rail's own scrolling. */
+.ocr-rail-wrap { position: relative; display: flex; flex-shrink: 0; min-height: 0; }
+.ocr-rail-wrap > .rail { min-height: 0; }
+
+/* Rail edge tab: a 26px circle that grows into a vertical "Backup [buoy]" pill on hover/focus.
+   The buoy stays pinned to the bottom; the label sits above it and is clipped while collapsed.
+   Only height changes, and the tab is centred with translateY(-50%), so it grows evenly up and down. */
+.bloom-cleaner .ocr-tab {
+  position: absolute; right: -13px; top: 50%; transform: translateY(-50%); z-index: 3;
+  box-sizing: border-box; width: 26px; height: 26px; padding: 4px 0; border-radius: 999px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; line-height: 0;
+  background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink-2);
+  font-size: 16px; cursor: pointer;
+  transition: height 0.32s cubic-bezier(.4,0,.2,1), color 0.2s, border-color 0.2s, box-shadow 0.32s cubic-bezier(.4,0,.2,1);
+}
+.bloom-cleaner .ocr-tab__label {
+  order: -1; writing-mode: vertical-rl; transform: rotate(180deg); flex-shrink: 0; /* reads bottom to top */
+  font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .02em; white-space: nowrap;
+  opacity: 0; transition: opacity 0.16s ease;
+}
+.bloom-cleaner .ocr-tab:is(:hover, :focus-visible) {
+  height: 82px; color: var(--ink); border-color: var(--pink-border);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.bloom-cleaner .ocr-tab:is(:hover, :focus-visible) .ocr-tab__label { opacity: 1; transition: opacity 0.2s ease 0.12s; }
+.bloom-cleaner .ocr-tab:focus-visible { outline: 2px solid var(--pink-ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .bloom-cleaner .ocr-tab, .bloom-cleaner .ocr-tab__label, .bloom-cleaner .ocr-tab:is(:hover, :focus-visible) .ocr-tab__label { transition: none; }
+}
+@media (max-width: 760px) { .bloom-cleaner .ocr-tab { right: 12px; } }
+
+/* Calendar + drawer column */
+.ocr-layout { display: flex; align-items: stretch; min-width: 0; }
+.ocr-grid { flex: 1; min-width: 0; }
+
+/* Drawer column — sits between the rail and the calendar. */
+.ocr-col {
+  position: relative; flex-shrink: 0;
+  width: 0; overflow: hidden;
+  transition: width 0.3s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.ocr-col.is-open { width: 96px; overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .ocr-col { transition: none; } }
+
+.ocr-week { position: absolute; left: 0; right: 0; display: flex; align-items: center; }
+
+.bloom-cleaner .ocr-btn {
+  width: 76px; height: min(72px, 100%); margin: 0 8px 0 12px; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  border-radius: 16px; border: 1px dashed var(--border-strong);
+  background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.bloom-cleaner .ocr-btn:hover:not(:disabled) { border-color: var(--pink-border); color: var(--pink-ink); }
+.bloom-cleaner .ocr-btn.is-on { border: 1px solid var(--pink-border); background: var(--pink-tint); color: var(--pink-ink); }
+.bloom-cleaner .ocr-btn:disabled { opacity: 0.3; cursor: default; }
+.bloom-cleaner .ocr-btn:focus-visible { outline: 2px solid var(--pink-ink); outline-offset: 2px; }
+.ocr-bell { display: grid; place-items: center; line-height: 0; }
+
+/* Avatar stack */
+.ocr-stack { display: inline-flex; align-items: center; height: 22px; }
+.ocr-av {
+  --theme-avatar-ink: #fff;
+  flex-shrink: 0; box-sizing: border-box;
+  width: 22px; height: 22px; border-radius: 50%; margin-left: -7px; overflow: hidden;
+  display: grid; place-items: center;
+  font-size: 10px; font-weight: 600; color: var(--theme-avatar-ink);
+  border: 2px solid var(--surface);
+}
+.ocr-av:first-child { margin-left: 0; }
+.ocr-av img { width: 100%; height: 100%; object-fit: cover; }
+.ocr-av.is-me { box-shadow: 0 0 0 1.5px var(--pink); }
+.ocr-more { font-size: 11px; margin: 0 3px 0 4px; font-weight: 500; color: var(--ink-2); }
+.ocr-more + .ocr-av { margin-left: 0; }
+.ocr-empty { font-size: 10px; color: var(--ink-3); }
+
+.ocr-btn__label { font-size: 11px; }
+
+/* Roster inside a day cell (replaces job pills while on-call view is open) */
+.ocr-cell-roster {
+  position: absolute; left: 10px; bottom: 10px; z-index: 1;
+  pointer-events: none;
+  animation: ocr-in 0.25s ease;
+}
+.ocr-nobody { font-size: 11px; color: var(--yellow-ink); }
+@keyframes ocr-in { from { opacity: 0; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .ocr-cell-roster { animation: none; } }
+.ocr-cell--on .ocr-av { border-color: color-mix(in srgb, var(--pink-tint) 45%, var(--surface)); }
+
+/* Day toggle: fixed square, zero padding, grid-centered, no line-height */
+.bloom-cleaner .ocr-day {
+  position: absolute; left: 10px; top: 10px; z-index: 2;
+  width: 30px; height: 30px; padding: 0; margin: 0;
+  display: grid; place-items: center; line-height: 0;
+  border-radius: 50%; border: 1px solid var(--pink-border);
+  background: var(--pink-tint); color: var(--pink-ink);
+  font-size: 14px; cursor: pointer;
+}
+.bloom-cleaner .ocr-day svg { width: 16px; height: 16px; }
+.bloom-cleaner .ocr-day.is-off { background: transparent; border-color: var(--border); color: var(--ink-3); }
+.bloom-cleaner .ocr-day:focus-visible { outline: 2px solid var(--pink-ink); outline-offset: 2px; }
+
+/* Closed view: lifebuoy by the date on my on-call days; the cell keeps its normal fill. */
+.ocr-mark { position: absolute; left: 10px; top: 14px; z-index: 1; display: grid; place-items: center; line-height: 0; color: var(--ink-2); pointer-events: none; }
+.oc-mobile-grid .ocr-mark { left: 5px; top: 6px; }
+.oc-mobile-grid .ocr-mark svg { width: 12px; height: 12px; }
+
+/* Calendar cell states (onCallCellClass, applied to the booking cell) */
+.ocr-cell--on  { background: color-mix(in srgb, var(--pink-tint) 45%, var(--surface)); box-shadow: inset 0 0 0 1px var(--pink-border); }
+.ocr-cell--off {
+  background: repeating-linear-gradient(135deg, var(--surface) 0 6px, var(--surface-inset) 6px 12px);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+/* Keep today's ring visible on a tinted cell. */
+[data-current-date] > .ocr-cell--on, [data-current-date] > .ocr-cell--off { box-shadow: inset 0 0 0 2px var(--calendar-accent, var(--pink)); }

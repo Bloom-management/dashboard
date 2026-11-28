@@ -49,8 +49,8 @@
 .counter button:disabled { opacity:.4; cursor:default; }
 .roomRow { display:grid; grid-template-columns:minmax(0,2fr) minmax(90px,1fr); gap:12px; padding:14px; border:1px solid #efebe3; border-radius:20px; }
 .chips { display:flex; flex-wrap:wrap; gap:10px; }
-.chips button { padding:9px 18px; border-radius:999px; border:1px solid #d5d0c6; background:#fff; color:#2d2a1f; font:600 14px/1.2 "Plus Jakarta Sans",sans-serif; cursor:pointer; }
-.chips button[aria-pressed="true"], .chips button[aria-checked="true"] { background:#f8e9ec; border-color:#c4818d; color:#7d3346; }
+.chips.chips button { padding:9px 18px; border-radius:999px; border:1px solid #d5d0c6; background:#fff; color:#2d2a1f; font:600 14px/1.2 "Plus Jakarta Sans",sans-serif; cursor:pointer; }
+.chips.chips button[aria-pressed="true"], .chips.chips button[aria-checked="true"] { background:#f8e9ec; border-color:#c4818d; color:#7d3346; }
 .chips button:focus-visible, .choiceList button:focus-visible { outline:2px solid #c4818d; outline-offset:2px; }
 .channelRow { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border:1px solid #efebe3; border-radius:20px; }
 .badgeGreen, .badgeAmber { padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; }

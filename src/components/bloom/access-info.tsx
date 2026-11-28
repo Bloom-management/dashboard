@@ -40,6 +40,12 @@ const parkingIcon=<svg viewBox="0 0 24 24" width="36" height="36" fill="none" st
 export function AccessInfoPlaceholder({note}:{note:string}){
  return <div className={styles.grid}>{(['entry','parking'] as const).map(kind=><article className={`${styles.card} ${styles.placeholder}`} key={kind}><header>{kind==='entry'?entryIcon:parkingIcon}</header><h3>{kind==='entry'?'Entry':'Parking'}</h3><p className={styles.summary}><span>{note}</span></p></article>)}</div>;
 }
+/** The house's shared entry (main door), read-only. General cleanings show only this. */
+export function SharedEntryCard({entry}:{entry:SharedEntry|null}){
+ const [open,setOpen]=useState(false);
+ return <><div className={styles.grid}><article className={styles.card}><header>{entryIcon}</header><h3>Shared entry</h3>{entry?<button className={styles.summary} type="button" onClick={()=>setOpen(true)}><span>{entry.code?`Entry code: ${entry.code}`:entry.entryNotes||'View entry information'}</span><Icon name="right"/></button>:<p className={styles.summary}><span>Not added yet</span></p>}</article></div>
+ {open&&entry&&<Modal title="Access info" className={`detail-card ${styles.dialog}`} onClose={()=>setOpen(false)}><BackButton className={styles.back} onClick={()=>setOpen(false)}>Back to access info</BackButton><h2>Shared entry</h2><p>{entryTypes[entry.entryType]}</p>{entry.code&&<p><strong>Entry code:</strong> {entry.code}</p>}<p className="bloom-prewrap">{entry.entryNotes||(!entry.code?'No entry details provided.':'')}</p></Modal>}</>;
+}
 export function AccessInfo({propertyId,onSaved}:{propertyId:string;onSaved?:()=>void}){
  const load=useCallback((signal:AbortSignal)=>request<Access|null>(`/properties/${propertyId}/access-info`,{signal}),[propertyId]);
  const resource=useResource(load);const [editing,setEditing]=useState<Kind|null>(null),[draft,setDraft]=useState<AccessDetails|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(),[expanded,setExpanded]=useState<Kind|null>(null);

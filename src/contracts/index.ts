@@ -6,6 +6,7 @@ export type Provider = 'airbnb' | 'vrbo';
 export type LocalDate = string; // YYYY-MM-DD; validate at runtime
 export type Instant = string; // ISO8601 UTC; validate at runtime
 export type SessionUser = { id: string; role: Role; displayName: string; approvedCityId: string | null; bloomPoolStatus?: 'none' | 'pending' | 'approved' | 'rejected'; bloomNetworkEnabled?: boolean };
+export type ReviewReason = 'cancelled' | 'removed' | 'extended' | 'shortened' | 'changed';
 export type InlineChange = { id: string; type: 'changed' | 'removed' | 'conflict'; message: string; acknowledged: boolean };
 export type CleanerJob = { houseId?:string|null;scopeRevision?:number;roomIdentifiers?:string[];propertyIds?:string[];
   id: string; propertyId: string; propertyName: string; cityId: string;
@@ -15,6 +16,12 @@ export type CleanerJob = { houseId?:string|null;scopeRevision?:number;roomIdenti
   /** True once a cleaner has started this cleaning. */
   started?: boolean;
   status: 'open' | 'completed' | 'cancelled'; reviewRequired: boolean; version: number;
+  /** Why a held cleaning needs review; null when it does not. */
+  reviewReason?: ReviewReason | null;
+  /** A room visit switched to a cleaning of the shared spaces only. */
+  generalCleaning?: boolean;
+  /** Why a general cleaning's rooms dropped out, when it came from a booking change. */
+  generalReason?: ReviewReason | null;
   soloRateCents: number; sharedRateCents: number; activeCleanerCount: number;
   myAssignmentId: string | null; myCompletedPayCents: number | null;
   management?: 'bloom' | 'private'; payerId?: string | null; payerName?: string;

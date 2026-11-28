@@ -4,6 +4,7 @@ import {PushLifecycle} from '../components/push/lifecycle';
 import type { Metadata } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
 import { identityConfigured } from '../server/config';
+import '../styles/bloom-theme.css';
 import '../styles/bloom-application.css';
 import {ThemeController} from '../components/theme/theme-controller';
 import {themeBootScript} from '../components/theme/appearance';

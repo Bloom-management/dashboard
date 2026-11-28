@@ -1,6 +1,11 @@
 /* Design gallery fixtures. Synthetic data only; used by the admin-only /design frames, never by app routes. */
 import type { CleanerJob, SessionUser } from '../../../contracts';
 import type { BloomIntegration } from '../../../components/bloom/integration';
+import { bookingAdmin, bookingJobs, bookingRoute } from './booking-fixtures';
+
+/** Booking-change frames run as an admin on the booking scenarios. */
+let bookingMode = false;
+export function enableBookingFixtures() { bookingMode = true; }
 
 const HOUR = 3600000;
 const tz = 'America/Detroit';
@@ -57,10 +62,42 @@ export const designIntegration: BloomIntegration = {
   accountControl: () => null,
 };
 
-function routes(path: string, method: string): unknown {
+/** On-call fixtures: other cleaners in queue order per day; the design cleaner's own weeks are kept in memory. */
+const onCallPeople = [['Sam Patel', '#3F6AA8'], ['Jordan Lee', '#6E55A8'], ['Priya Shah', '#3D7A4E'], ['Marcus Bell', '#A8531C'], ['Dana Kim', '#B4506F']]
+  .map(([name, color], index) => ({ id: `oc-${index}`, name, color, initials: name.split(' ').map(part => part[0]).join('') }));
+const myOnCall = new Map<string, number[]>();
+const isoPlus = (iso: string, days: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+function onCallWeek(start: string) {
+  const seed = Number(start.slice(5, 7)) * 31 + Number(start.slice(8, 10));
+  // 0–5 cleaners per day, so empty ("Nobody"), single, stacked and +N days all appear.
+  const days = Array.from({ length: 7 }, (_, day) => onCallPeople.slice(0, (seed + day * 2) % 6));
+  return { start, end: isoPlus(start, 6), youIn: myOnCall.has(start), daysOff: myOnCall.get(start) ?? [], days };
+}
+function onCall(p: string, url: URL, method: string, body: unknown): unknown {
+  if (p === '/cleaner/on-call') {
+    const from = url.searchParams.get('from') ?? today, to = url.searchParams.get('to') ?? today;
+    const weeks = [];
+    for (let start = isoPlus(from, -new Date(`${from}T12:00:00Z`).getUTCDay()); start <= to; start = isoPlus(start, 7)) weeks.push(onCallWeek(start));
+    return { today, me: { id: cleanerUser.id, name: cleanerUser.displayName, initials: 'AR', color: '#B4506F' }, weeks };
+  }
+  const start = p.match(/^\/cleaner\/on-call\/(\d{4}-\d{2}-\d{2})$/)?.[1];
+  if (!start) return undefined;
+  if (method === 'DELETE') myOnCall.delete(start); else myOnCall.set(start, ((body as { daysOff?: number[] })?.daysOff ?? []).slice().sort());
+  return onCallWeek(start);
+}
+
+function routes(path: string, method: string, body?: unknown): unknown {
   const url = new URL(path, location.origin);
   const p = url.pathname.replace(/^\/api/, '');
   const id = p.match(/^\/jobs\/([^/]+)\//)?.[1];
+  if (p.startsWith('/cleaner/on-call')) return onCall(p, url, method, body);
+  if (bookingMode) {
+    const handled = bookingRoute(p, url, method, body);
+    if (handled !== undefined) return handled;
+    if (p === '/me') return bookingAdmin;
+    if (p === '/jobs') { const from = url.searchParams.get('from') ?? '', to = url.searchParams.get('to') ?? '9999'; return bookingJobs.filter(item => item.checkoutDate >= from && item.checkoutDate <= to); }
+    if (p === '/owner/calendar') return [];
+  }
   if (p === '/me') return cleanerUser;
   if (p === '/jobs') return jobs;
   if (p === '/jobs/pins') return jobs.map((item, index) => ({ jobId: item.id, latitude: 42.33 + index * 0.012, longitude: -83.06 - index * 0.01 }));
@@ -93,7 +130,7 @@ export function installDesignFetch() {
   window.fetch = async (input, init) => {
     const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname + input.search : input.url;
     if (!path.startsWith('/api') && !path.startsWith(`${location.origin}/api`)) return nativeFetch(input, init);
-    const data = routes(path.replace(location.origin, ''), init?.method ?? 'GET');
+    const data = routes(path.replace(location.origin, ''), init?.method ?? 'GET', typeof init?.body === 'string' ? JSON.parse(init.body) : undefined);
     if (data === undefined) return Response.json({ error: { code: 'CONFIGURATION_ERROR', message: `Design fixture missing for ${path}`, requestId: 'design' } }, { status: 503 });
     return Response.json({ data });
   };

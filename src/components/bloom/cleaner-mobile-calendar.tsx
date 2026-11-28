@@ -20,18 +20,19 @@ function scrollerOf(element:HTMLElement|null):HTMLElement{
 }
 
 /** One cleaner month: its own data request (the jobs API allows 92 days), title, then the shared grid with weekdays on the cells. */
-export function CleanerPhoneMonth({month,scope,reloadToken,onJobs,onDaySelect,renderDay}:{month:string;scope:string;reloadToken:number;onJobs:(month:string,jobs:CleanerJob[])=>void;onDaySelect:(date:string)=>void;renderDay:(jobs:CleanerJob[],date:string)=>ReactNode}){
+export function CleanerPhoneMonth({month,scope,reloadToken,onJobs,onDaySelect,renderDay,dayClassName,dayOverlay,frame,hint}:{month:string;scope:string;reloadToken:number;onJobs:(month:string,jobs:CleanerJob[])=>void;onDaySelect:(date:string)=>void;renderDay:(jobs:CleanerJob[],date:string)=>ReactNode;dayClassName?:(date:string)=>string;dayOverlay?:(date:string)=>ReactNode;frame?:(month:string,grid:ReactNode)=>ReactNode;hint?:ReactNode}){
  const range=monthRange(month);
  const jobs=useCalendar<CleanerJob[]>(scope,`/jobs?from=${range.from}&to=${range.to}`);
  const {data,reload}=jobs;
  const first=useRef(true);
  useEffect(()=>{if(first.current){first.current=false;return;}reload();},[reloadToken,reload]);
  useEffect(()=>{if(data)onJobs(month,data);},[data,month,onJobs]);
- return <PhoneMonthSection month={month}>{jobs.error?<ErrorNotice error={jobs.error} retry={jobs.reload}/>:<CalendarGrid month={month} onDaySelect={onDaySelect}>{date=>renderDay(data??[],date)}</CalendarGrid>}</PhoneMonthSection>;
+ const grid=<CalendarGrid month={month} onDaySelect={onDaySelect} dayClassName={dayClassName} dayOverlay={dayOverlay}>{date=>renderDay(data??[],date)}</CalendarGrid>;
+ return <PhoneMonthSection month={month} hint={hint}>{jobs.error?<ErrorNotice error={jobs.error} retry={jobs.reload}/>:frame?frame(month,grid):grid}</PhoneMonthSection>;
 }
 /** Month wrapper used by every phone calendar: anchor id, title, then that month's grid. */
-export function PhoneMonthSection({month,children}:{month:string;children:ReactNode}){
- return <section className="phone-month" id={`phone-month-${month}`} aria-label={monthLabel(month)}><h2 className="phone-month-title">{monthLabel(month)}</h2>{children}</section>;
+export function PhoneMonthSection({month,children,hint}:{month:string;children:ReactNode;hint?:ReactNode}){
+ return <section className="phone-month" id={`phone-month-${month}`} aria-label={monthLabel(month)}><h2 className="phone-month-title">{monthLabel(month)}</h2>{hint}{children}</section>;
 }
 
 /** Google-Calendar-style vertical scroll of months; more months load at either end. */

@@ -9,6 +9,9 @@
 .content h2 { font-size: 18px; }
 .panel { padding: 18px; background: #f6f3ec; border-radius: 16px; }
 .panel li { padding: 8px 0; }
+.panelRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panelRow p { margin: 0; }
+.panelRow button { flex: none; }
 .footer { border-top: 1px solid #efebe1; padding: 20px 30px; display: flex; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
 .footer button { min-height: 48px; }
 .facts { background: white; padding: 24px; border: 1px solid #efebe1; border-radius: 22px; height: fit-content; overflow-wrap: anywhere; }

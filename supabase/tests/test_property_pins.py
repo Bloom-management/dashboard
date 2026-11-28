@@ -19,7 +19,11 @@ class PinTests(unittest.TestCase):
   self.assertEqual(ids(),{j})
   sql(f"insert into public.assignments(job_id,cleaner_id,slot) values('{foreign}','{cid}',1);")
   self.assertEqual(ids(),{j,foreign}) # same exception as the existing jobs endpoint
-  self.assertNotEqual(sql("select public.bloom_day_pins('2030-05-01');",owner,ok=False).returncode,0)
+  # Owners see pins for their own properties' cleanings only.
+  self.assertEqual(json.loads(scalar("select public.bloom_day_pins('2030-05-01');",owner)),[])
+  oid=scalar(f"select id from public.users where clerk_user_id='{owner}';")
+  sql(f"insert into public.property_owners(property_id,owner_id) values('{p}','{oid}');")
+  self.assertEqual({r['jobId'] for r in json.loads(scalar("select public.bloom_day_pins('2030-05-01');",owner))},{j})
   self.assertNotEqual(sql("select * from private.property_pins;",cleaner,ok=False).returncode,0)
  def test_owner_suggestion_requires_ownership_and_admin_confirmation(self):
   admin,_=make_user('admin');owner,oid=make_user('owner');other,_=make_user('owner');cleaner,_=make_user()

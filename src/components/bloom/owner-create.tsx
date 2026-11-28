@@ -18,6 +18,7 @@ import {ListingImportSection,applyListingImport,useImportReceipts,type ImportedL
 import {BackButton} from './back-button';
 import {AccessEntryFields,AccessParkingFields,accessFromAmenities,emptyAccess} from './access-info';
 import {ButtonContent} from './button-content';
+import '../../styles/bloom-listing-dialog.css';
 import { ownerCreateInput,ownerCreationMayHaveSucceeded,type OwnerListingDraft } from './owner-create-input';
 
 export function OwnerAddListingButton({role,onClick}:{role:Role;onClick:()=>void}) {

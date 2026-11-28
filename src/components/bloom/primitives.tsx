@@ -8,7 +8,7 @@ import { DialogClose } from './dialog-close';
 import { lockDialogScroll } from './dialog-scroll';
 import { useRouter } from 'next/navigation';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import type { InlineChange, Role, SessionUser } from '../../contracts';
 import { api, ApiError } from './api';
 import { shiftMonth, todayIn } from './dates';
@@ -45,7 +45,7 @@ export function Loading() { return <p className="bloom-notice" role="status">Loa
 export function Changes({ changes }: { changes: InlineChange[] }) {
   return <>{changes.map(change => <p className="bloom-notice" key={change.id}><strong>{change.type === 'removed' ? 'Removed from source' : change.type === 'conflict' ? 'Booking conflict' : 'Booking changed'}</strong><br />{change.message}</p>)}</>;
 }
-export type IconName = 'grid' | 'list' | 'left' | 'right' | 'close' | 'plus' | 'minus' | 'pin' | 'house' | 'trash' | 'arrow-left' | 'arrow-right' | 'arrow-up-right' | 'door';
+export type IconName = 'grid' | 'list' | 'left' | 'right' | 'close' | 'plus' | 'minus' | 'pin' | 'house' | 'trash' | 'arrow-left' | 'arrow-right' | 'arrow-up-right' | 'door' | 'bell' | 'bell-off' | 'bell-plus' | 'bell-ring' | 'lifebuoy' | 'filter';
 /**
  * Shared SVG icons. Never type a glyph (×, ‹, ›, ←, →, ↗) as an icon: font glyphs carry baseline and side
  * bearings, so they never sit centred in a pill or circle. These paths are drawn centred in a 24×24 box and
@@ -57,6 +57,12 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     name === 'list' ? <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /> :
     name === 'house' ? <path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8" /> :
     name === 'door' ? <><path d="M4 21h16M6 21V4a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v17M15 7h3v14" /><path d="M11.5 12.5h.01" /></> :
+    name === 'bell' ? <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></> :
+    name === 'bell-ring' ? <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0M4 2C2.8 3.7 2 5.7 2 8M22 8c0-2.3-.8-4.3-2-6" /></> :
+    name === 'bell-off' ? <><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0M2 2l20 20" /></> :
+    name === 'bell-plus' ? <><path d="M14.7 2.7A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-1.2-.8-2.1-3" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0M15 8h6M18 5v6" /></> :
+    name === 'filter' ? <><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></> :
+    name === 'lifebuoy' ? <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="4" /><path d="m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24" /></> :
     name === 'pin' ? <><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" /><circle cx="12" cy="10" r="2.5" /></> :
     <path d={{ left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', trash: 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5', 'arrow-left': 'M19 12H5M11 6l-6 6 6 6', 'arrow-right': 'M5 12h14M13 6l6 6-6 6', 'arrow-up-right': 'M7 17 17 7M8 7h9v9' }[name]} />
   }</svg>;
@@ -106,13 +112,29 @@ export function MonthHead({ month, onMonth, owner = false, onDaySelect, beforeTo
   },[open]);
   return <div className={owner ? 'o-cal-head' : 'cal-head'}><div className="month-select"><button ref={trigger} type="button" className="month-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${month}-01T12:00:00Z`))}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}><path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>{open && <div className="month-menu" ref={picker}><Calendar mode="single" required captionLayout="dropdown" defaultMonth={calendarDate(month)} today={calendarDate(todayIn('America/Detroit'))} selected={calendarDate(todayIn('America/Detroit'))} onSelect={date => { if (date) { onMonth(calendarValue(date).slice(0, 7)); setOpen(false); onDaySelect?.(calendarValue(date)); } }} onMonthChange={date => onMonth(calendarValue(date).slice(0, 7))} /></div>}</div><div className="cal-nav">{beforeToday}<div className="calendar-date-navigation"><button className="icon-btn" aria-label="Previous month" onClick={() => onMonth(shiftMonth(month, -1))}><Icon name="left" /></button><button type="button" className="bloom-button secondary calendar-today" onClick={() => { setOpen(false); onMonth(todayIn('America/Detroit').slice(0, 7)); }}>Today</button><button className="icon-btn" aria-label="Next month" onClick={() => onMonth(shiftMonth(month, 1))}><Icon name="right" /></button></div></div></div>;
 }
-export function CalendarGrid({ month, today, children, onDaySelect }: { month: string; today?: string; owner?: boolean; onDaySelect?: (date:string)=>void; children: (date: string) => ReactNode }) {
-  return <BookingCalendar month={month} today={today} onDaySelect={onDaySelect}>{children}</BookingCalendar>;
+export function CalendarGrid({ month, today, children, onDaySelect, dayClassName, dayOverlay }: { month: string; today?: string; owner?: boolean; onDaySelect?: (date:string)=>void; dayClassName?: (date:string)=>string; dayOverlay?: (date:string)=>ReactNode; children: (date: string) => ReactNode }) {
+  return <BookingCalendar month={month} today={today} onDaySelect={onDaySelect} dayClassName={dayClassName} dayOverlay={dayOverlay}>{children}</BookingCalendar>;
 }
 /** `jobFrame` gives job dialogs the shared fixed job-dialog size while keeping the default surface. */
+/** Content that saves when its dialog closes. Returning false keeps the dialog open (for example after a failed save). */
+type BeforeClose = () => boolean | Promise<boolean>;
+const CloseGuards = createContext<((guard: BeforeClose) => () => void) | null>(null);
+export function useBeforeClose(guard: BeforeClose) {
+  const register = useContext(CloseGuards);
+  const latest = useRef(guard); latest.current = guard;
+  useEffect(() => register?.(() => latest.current()), [register]);
+}
+
 export function Modal({ title, onClose, children, style, showClose = true, className, onBack, backLabel = 'Back', jobFrame = false }: { jobFrame?: boolean; onBack?: () => void; backLabel?: string; style?: CSSProperties; showClose?: boolean; title: string; onClose: () => void; children: ReactNode; className?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef(onClose); close.current = onClose;
+  const guards = useRef(new Set<BeforeClose>()), closing = useRef(false);
+  const register = useCallback((guard: BeforeClose) => { guards.current.add(guard); return () => { guards.current.delete(guard); }; }, []);
+  const requestClose = useCallback(async () => {
+    if (closing.current) return;
+    closing.current = true;
+    try { for (const guard of [...guards.current]) if (!(await guard())) return; close.current(); } finally { closing.current = false; }
+  }, []);
   const id = useId();
   useEffect(() => {
     const element=dialog.current;
@@ -148,7 +170,7 @@ export function Modal({ title, onClose, children, style, showClose = true, class
     element?.showModal();
     return () => { element?.close(); unlock(); previous?.focus({preventScroll:true}); };
   }, []);
-  return <dialog ref={dialog} style={style} className={`bloom-dialog ${modalStyles.surface} ${className??modalStyles.dialog}${jobFrame?' bloom-job-frame':''}`} aria-labelledby={id} onCancel={event => { event.preventDefault(); event.stopPropagation(); close.current(); }} onClick={event => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close.current(); } }}>{className!==undefined&&<h2 id={id} className="bloom-sr-only">{title}</h2>}{onBack&&<button type="button" className={modalStyles.back} aria-label={backLabel} onClick={onBack}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg><span>{backLabel}</span></button>}{showClose&&<DialogClose autoFocus onClose={onClose}/>} <div className={modalStyles.scroll} data-bloom-dialog-scroll><AnimatedContent>{className===undefined?<div className={modalStyles.content} data-has-back={onBack?true:undefined}><h2 id={id} className={modalStyles.title}>{title}</h2>{children}</div>:children}</AnimatedContent></div></dialog>;
+  return <dialog ref={dialog} style={style} className={`bloom-dialog ${modalStyles.surface} ${className??modalStyles.dialog}${jobFrame?' bloom-job-frame':''}`} aria-labelledby={id} onCancel={event => { event.preventDefault(); event.stopPropagation(); void requestClose(); }} onClick={event => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) void requestClose(); } }}>{className!==undefined&&<h2 id={id} className="bloom-sr-only">{title}</h2>}{onBack&&<button type="button" className={modalStyles.back} aria-label={backLabel} onClick={onBack}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg><span>{backLabel}</span></button>}{showClose&&<DialogClose autoFocus onClose={() => void requestClose()}/>} <div className={modalStyles.scroll} data-bloom-dialog-scroll><CloseGuards.Provider value={register}><AnimatedContent>{className===undefined?<div className={modalStyles.content} data-has-back={onBack?true:undefined}><h2 id={id} className={modalStyles.title}>{title}</h2>{children}</div>:children}</AnimatedContent></CloseGuards.Provider></div></dialog>;
 }
 
 /** Navigation changes the view only; the server-provided account role is unchanged. */

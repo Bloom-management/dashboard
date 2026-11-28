@@ -25,7 +25,8 @@ export function reportSupply(propertyId:string,jobId:string,item:RoomSupplyItem,
 }
 
 /** The whole-home supply questions, adapted for rooms: pick a unit or Shared, then report each item's level. */
-export function RoomSupplyCheck({rooms,jobId,startedAt,disabled=false}:{rooms:{propertyId:string;identifier:string}[];jobId:string;startedAt:string|null;disabled?:boolean}){
+/** `sharedOnly`: general cleanings report the house's shared supplies only. */
+export function RoomSupplyCheck({rooms,jobId,startedAt,disabled=false,sharedOnly=false}:{rooms:{propertyId:string;identifier:string}[];jobId:string;startedAt:string|null;disabled?:boolean;sharedOnly?:boolean}){
  const [scopeChoice,setScope]=useState<'room'|'shared'|null>(null);
  const [room,setRoom]=useState(rooms[0]?.propertyId??'');
  const propertyId=room||rooms[0]?.propertyId||'';
@@ -42,10 +43,10 @@ export function RoomSupplyCheck({rooms,jobId,startedAt,disabled=false}:{rooms:{p
   finally{setSaving(undefined);}
  }
  // Open on Shared when this unit has no room-level supplies.
- const scope=scopeChoice??(items.data?.some(item=>item.kind==='supply'&&item.scope==='room')===false?'shared':'room');
+ const scope=sharedOnly?'shared':scopeChoice??(items.data?.some(item=>item.kind==='supply'&&item.scope==='room')===false?'shared':'room');
  const visible=items.data?.filter(item=>item.kind==='supply'&&item.scope===scope)??[];
  return <div className={styles.houseItems}>
-  <div className={styles.choices}>{(['room','shared'] as const).map(s=><button type="button" aria-pressed={scope===s} key={s} onClick={()=>setScope(s)}><Icon name={s==='room'?'grid':'house'} size={28}/><strong>{s==='room'?'Room':'Shared'}</strong></button>)}</div>
+  {!sharedOnly&&<div className={styles.choices}>{(['room','shared'] as const).map(s=><button type="button" aria-pressed={scope===s} key={s} onClick={()=>setScope(s)}><Icon name={s==='room'?'grid':'house'} size={28}/><strong>{s==='room'?'Room':'Shared'}</strong></button>)}</div>}
   {scope==='room'&&rooms.length>1&&<RoomPicker rooms={rooms} value={propertyId} onChange={setRoom} disabled={!!saving}/>}
   {items.loading&&!items.data?<Loading/>:items.error?<ErrorNotice error={items.error} retry={items.reload}/>:<div>
    {visible.map(item=>{

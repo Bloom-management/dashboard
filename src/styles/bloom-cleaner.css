@@ -648,6 +648,12 @@
 .calendar-filter-network strong { font-size:16px; }
 .calendar-filter-network small { color:#6f6a60; font-size:13px; }
 .calendar-filter-network .bloom-network-trigger { font-size:0; gap:0; padding:0; border:0; background:none; box-shadow:none; min-height:0; }
+/* Location (city) control lives in the drawer on phones; the header has no room for it beside Backup. */
+.calendar-filter-location { margin:0 0 20px; }
+.calendar-filter-location > :is(.city-tabs,.bloom-city) { display:block; width:100%; max-width:none; margin:0; padding:0; background:transparent; border-radius:0; }
+.calendar-filter-location :is(.cleaner-city-trigger, .bloom-city > button) { width:100%; max-width:none; min-height:48px; }
+.calendar-filter-location .cleaner-city-trigger { justify-content:flex-start; }
+.calendar-filter-location .cleaner-city-chevron { margin-left:auto; }
 .calendar-filter-heading { margin:0 0 10px; color:#6f6a60; font-size:13px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
 .calendar-filter-search { width:100%; box-sizing:border-box; min-height:48px; margin:0 0 8px; padding:10px 16px; border:1px solid #e5e0d6; border-radius:14px; background:#faf8f4; font:inherit; font-size:16px; }
 .calendar-filter-list { margin:0; padding:0; list-style:none; }
@@ -672,16 +678,12 @@
   .cleaner-hub .phone-month td[data-outside] > * { visibility:hidden; }
   .cleaner-hub .phone-month tbody tr:not(:has(td:not([data-outside]))) { display:none; }
   /* Header stays pinned (Today / Filters always reachable); months land just below it. */
-  .cleaner-hub:has(.phone-months) .topbar { position:sticky; top:0; z-index:30; background:var(--bg, #f5f2ec); }
+  .cleaner-hub:has(.phone-months) .topbar { position:sticky; top:0; z-index:30; background:#f5f2ec; }
   .cleaner-hub .phone-month { scroll-margin-top:var(--phone-header-height, 132px); }
 }
 /* Explicit grid (checkbox · name · count) so global label styles can't reorder the row. */
 .calendar-filter-list li > label { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:14px; }
 .calendar-filter-list li > label > input[type=checkbox] { grid-column:1; order:0; }
-@media (max-width: 359px) {
-  .cleaner-hub .phone-filters-button [class*=label] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
-  .cleaner-hub .phone-filters-button { padding:8px 12px; }
-}
 @media (max-width: 600px) {
   /* Row 1: brand … bell/account. Row 2 (toolbar): city (shrinks) … Today + Filters (never wrap). */
   .cleaner-hub .topbar:has(.phone-toolbar) { display:flex; flex-wrap:wrap; align-items:center; }
@@ -692,10 +694,6 @@
   .cleaner-hub .phone-toolbar .cleaner-city-trigger { max-width:100%; min-width:0; min-height:44px; padding:8px 12px; gap:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .cleaner-hub .phone-cal-actions { display:flex; gap:8px; margin-left:auto; flex-shrink:0; }
   .cleaner-hub .phone-cal-actions .bloom-button { min-height:44px; padding:8px 14px; white-space:nowrap; }
-}
-@media (max-width: 359px) {
-  .cleaner-hub .phone-filters-button [class*=label] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
-  .cleaner-hub .phone-filters-button { padding:8px 12px; }
 }
 @media (max-width: 600px) {
   /* Beat the compact-header grid and the city tab's legacy order/width/pill so the toolbar reads: city … Today Filters. */

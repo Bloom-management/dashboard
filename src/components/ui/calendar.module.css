@@ -26,7 +26,7 @@
 .bookings .weekday { text-transform: uppercase; letter-spacing: .05em; }
 .bookings .day { padding: 0; width: calc(100% / 7); border-radius: 16px; background: #fff; box-shadow: 0 2px 5px #302f2608; overflow: hidden; }
 .bookings .outside { background: #eeebe4; box-shadow: none; }
-.bookingCell { box-sizing: border-box; width: 100%; aspect-ratio: 1; min-height: var(--booking-cell-min-height, 0); min-width: 0; display: flex; flex-direction: column; padding: 8px; gap: 6px; overflow: hidden; }
+.bookingCell { position: relative; box-sizing: border-box; width: 100%; aspect-ratio: 1; min-height: var(--booking-cell-min-height, 0); min-width: 0; display: flex; flex-direction: column; padding: 8px; gap: 6px; overflow: hidden; }
 .dateNumber { align-self: flex-end; display: grid; place-items: center; width: 26px; height: 26px; flex-shrink: 0; font-size: 13px; color: #8d8879; }
 .currentDate { border-radius: 50%; background: var(--calendar-accent); color: #fff; }
 .events { display:flex; flex-direction:column; gap:4px; min-height: 0; min-width: 0; overflow: auto; scrollbar-width: thin; margin-top: auto; }

@@ -869,7 +869,7 @@ main:has(.owner-drafts-page) .main-inner > :not(:has(.owner-drafts-page)):not(.o
 
 /* Phone calendar for owners: same full-page layout as cleaners (pinned header + toolbar, stacked months, floating pill, Filters drawer). */
 @media (max-width: 600px) {
-  .bloom-owner .topbar.bloom-compact-header:has(.phone-toolbar) { position:sticky; top:0; z-index:30; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:var(--bg, #f5f2ec); }
+  .bloom-owner .topbar.bloom-compact-header:has(.phone-toolbar) { position:sticky; top:0; z-index:30; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:#f5f2ec; }
   .bloom-owner .topbar.bloom-compact-header:has(.phone-toolbar) > .brand { order:0; }
   .bloom-owner .topbar.bloom-compact-header > .topbar-right { order:1; display:flex; align-items:center; justify-content:flex-end; gap:10px; width:auto; margin-left:auto; }
   .bloom-owner .topbar.bloom-compact-header > .topbar-right > :not(dialog) { flex:0 0 auto; width:auto; margin:0; }

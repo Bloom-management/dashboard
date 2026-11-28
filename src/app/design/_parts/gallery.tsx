@@ -36,7 +36,7 @@ const proposed: [string, string, string][] = [
   ['--success-ink', '#2F6A40', '#8FD19E'], ['--yellow-line', '#E0B020', '#E0B020'], ['--orange-line', '#E8742A', '#F08A45'], ['--danger-ink', '#B3263E', '#F59AAA'],
 ];
 
-const sections = ['Palette', 'Profile card', 'Brand & icons', 'Buttons', 'Form controls', 'Calendar', 'Status', 'Check-in', 'Claim cards', 'Claim dialog', 'Cleaning journey', 'Cleaner screen', 'Add listing · entire', 'Add listing · shared', 'Add listing · admin', 'Owner screens', 'Admin screens', 'Live screens'];
+const sections = ['Booking changes', 'Palette', 'Profile card', 'Brand & icons', 'Buttons', 'Form controls', 'Calendar', 'Status', 'Check-in', 'Claim cards', 'Claim dialog', 'Cleaning journey', 'Cleaner screen', 'Add listing · entire', 'Add listing · shared', 'Add listing · admin', 'Notifications', 'Owner screens', 'Owner listings', 'Owner drafts', 'Admin screens', 'Live screens'];
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z]+/g, '-');
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -52,14 +52,70 @@ const sharedSteps = ['Import and address', 'Listing type', 'Room details'];
 const ownerViews: [string, string][] = [['payouts', 'Payouts'], ['calendar', 'Calendar'], ['performance', 'Performance'], ['listings', 'Listings'], ['people', 'People'], ['activity', 'Activity']];
 const adminViews: [string, string][] = [['payouts', 'Payouts'], ['jobs', 'Calendar'], ['properties', 'Properties'], ['users', 'People'], ['activity', 'Activity'], ['cities', 'Cities'], ['requests', 'Requests']];
 
+const listingSections: [string, string][] = [['rate', 'Rate'], ['supplies', 'Supplies'], ['maintenance', 'Maintenance'], ['settings', 'Settings'], ['team', 'Cleaning team'], ['coverage', 'Coverage'], ['calendars', 'Calendars']];
+const ownerFixtures: [string, string][] = [['design-trumbull', '3628 Trumbull · entire unit'], ['design-room-a', 'Corktown House · Room A · room']];
+const ownerDrafts: [string, string][] = [['draft-1', 'Room draft'], ['draft-2', 'Entire-unit draft']];
+const ownerFrame = (query: string) => `/design/frame?screen=owner&${query}`;
+
+/** Owner listing panels and drafts on synthetic data (instant, no session, saves blocked). */
+function OwnerFlows() {
+  return <>
+    <Section title="Owner listings">
+      <div style={{ display: 'grid', gap: 56 }}>{ownerFixtures.map(([id, name]) => <div key={id} style={{ display: 'grid', gap: 40 }}>
+        <h3 style={{ margin: 0 }}>{name}</h3>
+        {listingSections.map(([section, title]) => <PhoneAndDesktop key={section} src={ownerFrame(`view=listings&property=${id}&section=${section}`)} label={`OwnerListing · ${title}`} height={900} />)}
+      </div>)}</div>
+    </Section>
+    <Section title="Owner drafts">
+      <div style={{ display: 'grid', gap: 40 }}>
+        <PhoneAndDesktop src={ownerFrame('view=listings&listings=drafts')} label="Drafts · list" height={900} />
+        {ownerDrafts.map(([id, title]) => <PhoneAndDesktop key={id} src={ownerFrame(`view=listings&listings=drafts&draft=${id}`)} label={`Draft · ${title}`} height={900} />)}
+      </div>
+    </Section>
+  </>;
+}
+
+/** Frames load only near the viewport, a few at a time, so the page never boots dozens of apps at once. */
+const frameQueue = (() => {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  const next = () => { while (active < 3 && waiting.length) { active += 1; waiting.shift()!(); } };
+  return {
+    request(start: () => void) { waiting.push(start); next(); return () => { const index = waiting.indexOf(start); if (index >= 0) waiting.splice(index, 1); }; },
+    done() { active = Math.max(0, active - 1); next(); },
+  };
+})();
+
 const SessionContext = createContext('signed-out');
 
 /** A real page in an iframe, scaled to fit. Each frame runs the app's ThemeController, so it follows the appearance setting. */
 function Frame({ src, width, height, scale = 1, label }: { src: string; width: number; height: number; scale?: number; label: string }) {
   const [key, setKey] = useState(0);
   const session = useContext(SessionContext);
-  const frame = useRef<HTMLIFrameElement>(null);
-  return <Specimen label={`${label} · ${width}px`}><div style={{ display: 'flex', gap: 12, marginBottom: 6 }}><a href={src} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: 'var(--bloom-deep)' }}>Open</a><button type="button" style={{ fontSize: 13, border: 0, background: 'none', padding: 0, textDecoration: 'underline', cursor: 'pointer', color: 'var(--ink-2)' }} onClick={() => setKey(value => value + 1)}>Reload</button></div><div style={{ width: width * scale, height: height * scale, overflow: 'hidden', borderRadius: 18, boxShadow: '0 0 0 1px var(--line-2), var(--shadow-md)', background: 'var(--card)' }}><iframe ref={frame} key={`${key}:${session}`} title={label} src={src} loading="lazy" style={{ width, height, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0', background: 'var(--card)' }} /></div></Specimen>;
+  const box = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const slot = useRef(false);
+  const release = () => { if (slot.current) { slot.current = false; frameQueue.done(); } };
+  useEffect(() => {
+    const element = box.current;
+    if (!element || ready) return;
+    let cancel = () => {};
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      cancel = frameQueue.request(() => { slot.current = true; setReady(true); });
+    }, { rootMargin: '1200px 0px' });
+    observer.observe(element);
+    return () => { observer.disconnect(); cancel(); };
+  }, [ready]);
+  // A frame that never fires load (blocked, crashed) frees its slot after a while.
+  useEffect(() => { if (!ready || loaded) return; const timer = window.setTimeout(release, 15000); return () => window.clearTimeout(timer); }, [ready, loaded, key]);
+  useEffect(() => release, []);
+  return <Specimen label={`${label} · ${width}px`}><div style={{ display: 'flex', gap: 12, marginBottom: 6 }}><a href={src} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: 'var(--bloom-deep)' }}>Open</a><button type="button" style={{ fontSize: 13, border: 0, background: 'none', padding: 0, textDecoration: 'underline', cursor: 'pointer', color: 'var(--ink-2)' }} onClick={() => { setLoaded(false); setKey(value => value + 1); }}>Reload</button></div><div ref={box} style={{ position: 'relative', width: width * scale, height: height * scale, overflow: 'hidden', borderRadius: 18, boxShadow: '0 0 0 1px var(--line-2), var(--shadow-md)', background: 'var(--card)' }}>
+    {!loaded && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--muted)' }}>{ready ? 'Loading…' : 'Waiting to load'}</span>}
+    {ready && <iframe key={`${key}:${session}`} title={label} src={src} onLoad={() => { setLoaded(true); release(); }} style={{ position: 'relative', width, height, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0', background: 'transparent' }} />}
+  </div></Specimen>;
 }
 function PhoneAndDesktop({ src, label, height = 820 }: { src: string; label: string; height?: number }) {
   return <div style={row}><Frame src={src} label={`${label} — phone`} width={390} height={height} /><Frame src={src} label={`${label} — desktop`} width={1280} height={height} scale={0.5} /></div>;
@@ -114,6 +170,22 @@ export function DesignGallery() {
       <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 14, alignItems: 'center' }}><SessionBar /><ThemeToggle theme={theme} onChange={value => setAppearance(value)} /></span>
     </nav>
     <main style={{ padding: '0 32px 120px', maxWidth: 1480, margin: '0 auto' }}>
+
+      <Section title="Booking changes">
+        <div style={{ display: 'grid', gap: 40 }}>
+          <PhoneAndDesktop src="/design/frame?screen=booking-admin" label="1–3 · Admin calendar · cancelled cleanings hidden, held ones say why" height={900} />
+          <PhoneAndDesktop src="/design/frame?screen=booking-admin&designDay=tomorrow&cancelled=1" label="2 · Admin calendar · day opened, Cancelled list expanded" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-visit-review" label="Room unit · admin cleaning dialog · guest extended DH 1" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-visit-open" label="Room unit · admin cleaning dialog · change checkout time" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-day" label="2 · Day dialog · Cancelled section" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-cancelled" label="3 · Admin cleaning · guest cancelled + notifications" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-late" label="4 · Admin cleaning · checkout and check-in, cleaner notified" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-visit-review" label="5 · General cleaning · admin switches a held room visit (guest extended)" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-visit-cancelled" label="5 · General cleaning · admin revives a cancelled room visit" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-cleaner&job=bc-general" label="5 · General cleaning · cleaner view, Decline, notification" height={900} />
+          <PhoneAndDesktop src={ownerFrame('view=calendar&designDay=tomorrow&cancelled=1')} label="2 + 4 · Owner calendar · day opened, Cancelled list expanded, change checkout time" height={900} />
+        </div>
+      </Section>
 
       <Section title="Palette">
         <h3>Current (.bloom-cleaner tokens)</h3>
@@ -214,9 +286,18 @@ export function DesignGallery() {
         </div>
       </Section>
 
-      <Section title="Owner screens">
-        <div style={{ display: 'grid', gap: 40 }}>{ownerViews.map(([view, name]) => <PhoneAndDesktop key={view} src={`/owner?view=${view}`} label={`/owner · ${name} · your data`} height={900} />)}</div>
+      <Section title="Notifications">
+        <div style={{ display: 'grid', gap: 40 }}>
+          <PhoneAndDesktop src="/design/frame?view=notification-switch" label="Notification for another account on this device" />
+          <PhoneAndDesktop src="/design/frame?view=notification-gone" label="Notification no longer available" />
+        </div>
       </Section>
+
+      <Section title="Owner screens">
+        <div style={{ display: 'grid', gap: 40 }}>{ownerViews.map(([view, name]) => <PhoneAndDesktop key={view} src={ownerFrame(`view=${view}`)} label={`Owner · ${name}`} height={900} />)}</div>
+      </Section>
+
+      <OwnerFlows />
 
       <Section title="Admin screens">
         <div style={{ display: 'grid', gap: 40 }}>{adminViews.map(([view, name]) => <PhoneAndDesktop key={view} src={`/admin?view=${view}`} label={`/admin · ${name} · your data`} height={900} />)}</div>

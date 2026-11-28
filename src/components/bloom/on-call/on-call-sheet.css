@@ -1,0 +1,66 @@
+/* On-call phone UI. Uses tokens from src/styles/bloom-theme.css. The sheet chrome (scrim, handle,
+   title, close, swipe) comes from the shared Drawer, matching the Filters sheet. */
+.ocs-label { margin-top: 4px; font-size: 12px; letter-spacing: 0.04em; color: var(--ink-3); margin-bottom: 8px; text-transform: uppercase; }
+.ocs-warn { color: var(--yellow-ink); }
+
+.ocs-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bloom-cleaner .ocs-chip {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 0 11px; border-radius: 14px; border: 1px solid var(--border-strong);
+  background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; line-height: 1.3;
+  cursor: pointer;
+}
+.ocs-chip small { display: flex; align-items: center; height: 18px; font-size: 11px; opacity: 0.85; }
+.ocs-chip .ocr-stack { height: 18px; }
+.ocs-chip .ocr-av { width: 18px; height: 18px; font-size: 8px; margin-left: -6px; border: 1.5px solid var(--surface); }
+.ocs-chip .ocr-av:first-child { margin-left: 0; }
+.ocs-chip.is-on .ocr-av { border-color: var(--primary); }
+.ocs-chip .ocr-more { font-size: 10px; margin: 0 2px 0 3px; color: inherit; }
+.ocs-chip .ocr-more + .ocr-av { margin-left: 0; }
+.ocs-key { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--ink-3); }
+.ocs-key-me { width: 12px; height: 12px; border-radius: 50%; background: var(--ink-3); box-shadow: 0 0 0 1.5px var(--pink); }
+.bloom-cleaner .ocs-chip.is-on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.ocs-chip.is-on .ocs-warn { color: inherit; }
+.bloom-cleaner .ocs-chip:disabled { opacity: 0.35; cursor: default; }
+.ocs-chip:focus-visible { outline: 2px solid var(--pink-ink); outline-offset: 2px; }
+
+.ocs-actions { display: grid; width: 100%; }
+.bloom-cleaner .ocs-primary {
+  width: 100%; padding: 16px; border: none; border-radius: 999px;
+  background: var(--primary); color: var(--on-primary); font: inherit; font-size: 16px; font-weight: 600;
+  cursor: pointer;
+}
+.bloom-cleaner .ocs-primary:disabled { opacity: 0.4; cursor: default; }
+.bloom-cleaner .ocs-leave {
+  width: 100%; margin-top: 8px; padding: 10px; border: none; background: transparent;
+  color: var(--danger-ink); font: inherit; font-size: 14px; cursor: pointer;
+}
+.ocs-primary:focus-visible, .ocs-leave:focus-visible { outline: 2px solid var(--pink-ink); outline-offset: 2px; }
+
+/* Phone calendar: on-call gutter beside each month grid + toolbar bell */
+.oc-mobile-grid { display: grid; grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; transition: grid-template-columns 0.3s cubic-bezier(0.3, 1.2, 0.5, 1), column-gap 0.3s; }
+.oc-mobile-grid.is-oncall { grid-template-columns: 36px minmax(0, 1fr); column-gap: 3px; }
+@media (prefers-reduced-motion: reduce) { .oc-mobile-grid { transition: none; } }
+.oc-mobile-gutter { position: relative; overflow: hidden; }
+.bloom-cleaner .oc-mobile-weekbtn {
+  position: absolute; left: 0; width: 36px;
+  overflow: hidden; padding: 0; display: grid; place-items: center; line-height: 0;
+  border-radius: 12px; border: 1px dashed var(--border-strong); background: transparent; color: var(--ink-3);
+}
+.bloom-cleaner .oc-mobile-weekbtn.is-on { border: 1px solid var(--pink-border); background: var(--pink-tint); color: var(--pink-ink); }
+.bloom-cleaner .oc-mobile-weekbtn:disabled { opacity: 0.3; cursor: default; }
+.oc-mobile-weekbtn:focus-visible { outline: 2px solid var(--pink-ink); outline-offset: -2px; }
+
+.bloom-cleaner .phone-cal-actions .oc-toolbar-backup { flex-shrink: 0; }
+.bloom-cleaner .phone-cal-actions .bloom-button.secondary.oc-toolbar-backup.is-on { background: var(--pink-tint); color: var(--pink-ink); box-shadow: inset 0 0 0 1px var(--pink-border); }
+/* Filters is icon-only so Backup · Today · Filters fit beside the city picker. */
+.bloom-cleaner .phone-cal-actions .bloom-button.phone-filters-button { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; line-height: 0; }
+.oc-hint { margin: -6px 4px 10px; font-size: 13px; color: var(--ink-3); }
+
+/* Smaller avatars + yellow dot for empty days in tiny phone cells */
+.oc-mobile-grid .ocr-stack { height: 16px; }
+.oc-mobile-grid .ocr-av { width: 16px; height: 16px; font-size: 8px; margin-left: -6px; border-width: 1.5px; }
+.oc-mobile-grid .ocr-av:first-child { margin-left: 0; }
+.oc-mobile-grid .ocr-more { font-size: 9px; margin: 0 1px 0 2px; }
+.oc-mobile-grid .ocr-cell-roster { left: 4px; bottom: 5px; }
+.oc-mobile-grid .ocr-nobody { font-size: 0; display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--yellow-line); }

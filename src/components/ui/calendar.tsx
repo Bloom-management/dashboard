@@ -25,14 +25,15 @@ export function Calendar({ className, classNames, ...props }: ComponentProps<typ
     {...props} />;
 }
 
-export function BookingCalendar({ month, today = todayIn('America/Detroit'), children, connected = false, onDaySelect, dayLabel = "jobs", dayMinHeight }: { month: string; today?: string; connected?: boolean; dayLabel?: string; dayMinHeight?: (date:string)=>number; onDaySelect?: (date:string)=>void; children: (date: string) => ReactNode }) {
+export function BookingCalendar({ month, today = todayIn('America/Detroit'), children, connected = false, onDaySelect, dayLabel = "jobs", dayMinHeight, dayClassName, dayOverlay }: { month: string; today?: string; connected?: boolean; dayLabel?: string; dayMinHeight?: (date:string)=>number; /** Extra class on an in-month cell. */ dayClassName?: (date:string)=>string; /** Content layered over an in-month cell, outside its event list. */ dayOverlay?: (date:string)=>ReactNode; onDaySelect?: (date:string)=>void; children: (date: string) => ReactNode }) {
   // Stable cell sizing and a scrollable event area keep long names from resizing columns.
   function BookingDay({ day, modifiers, ...props }: DayProps) {
     const value = calendarValue(day.date);
-    return <td {...props} data-current-date={value === today || undefined}><div style={dayMinHeight?{minHeight:dayMinHeight(value)}:undefined} className={`${styles.bookingCell} ${onDaySelect?styles.selectableCell:''}`}>
+    return <td {...props} data-current-date={value === today || undefined}><div style={dayMinHeight?{minHeight:dayMinHeight(value)}:undefined} className={`${styles.bookingCell} ${onDaySelect?styles.selectableCell:''} ${!modifiers.outside&&dayClassName?dayClassName(value):''}`}>
       {onDaySelect&&!modifiers.outside&&<button type="button" className={styles.dayExpand} data-calendar-date={value} aria-label={`View ${dayLabel} for ${value}`} onClick={()=>onDaySelect(value)}/>}
       <span className={`${styles.dateNumber} ${value === today ? styles.currentDate : ''}`} aria-current={value === today ? 'date' : undefined}>{day.date.getUTCDate()}</span>
       {!modifiers.outside && <div className={styles.events}>{children(value)}</div>}
+      {!modifiers.outside && dayOverlay?.(value)}
     </div></td>;
   }
   return <Calendar month={calendarDate(month)} today={today ? calendarDate(today) : undefined} disableNavigation hideNavigation

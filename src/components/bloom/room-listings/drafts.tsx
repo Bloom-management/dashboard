@@ -78,7 +78,7 @@ function DraftCard({draft:d,onOpen}:{draft:Draft;onOpen:()=>void}){
 }
 /** Draft listings grouped by house. `allowCreate` shows the New draft button; the Drafts page hides it because drafts come from Add listing → Save draft. */
 export function ListingDrafts({onChanged,allowCreate=true}:{onChanged:()=>void;allowCreate?:boolean}){
- const load=useCallback((signal:AbortSignal)=>request<Draft[]>('/listing-drafts',{signal}),[]);const data=useResource(load,true);const [selectedId,setSelectedId]=useState<string|null>(null);const [creating,setCreating]=useState(false);
+ const load=useCallback((signal:AbortSignal)=>request<Draft[]>('/listing-drafts',{signal}),[]);const data=useResource(load,true);const [selectedId,setSelectedId]=useState<string|null>(()=>typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('draft'));const [creating,setCreating]=useState(false);
  // Keep an open editor mounted while the list reloads after each save.
  if(data.loading&&!data.data)return <Loading/>;if(data.error&&!data.data)return <ErrorNotice error={data.error} retry={data.reload}/>;
  const selected=data.data?.find(d=>d.id===selectedId)??null;

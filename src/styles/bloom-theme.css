@@ -1,0 +1,94 @@
+/* ─────────────────────────────────────────────────────────────
+   Bloom theme tokens — light ("warm white") + dark ("plum night")
+   Contrast (WCAG): ink ≥15:1, ink-2 ≥7:1, ink-3 ≥4.5:1 on cards & insets.
+   Usage: <html data-theme="dark"> (set by ThemeController); light when the attribute is absent.
+   ───────────────────────────────────────────────────────────── */
+
+:root,
+[data-theme="light"] {
+  /* Surfaces — page is a faint blush-white, cards are pure white */
+  --bg:            #FAF7F5;
+  --surface:       #FFFFFF;
+  --surface-inset: #F5F0EE;  /* cleaning window, access info rows */
+  --surface-hover: #F7F2F0;
+
+  /* Lines */
+  --border:        #E9E1DE;
+  --border-strong: #D6CBC7;
+
+  /* Text — warm near-black, never gray-on-cream */
+  --ink:   #221B1E;
+  --ink-2: #5C5156;  /* secondary copy */
+  --ink-3: #716569;  /* captions, timestamps only */
+
+  /* Brand */
+  --pink:        #E58FAA;  /* logo, decorative marks, illustration */
+  --pink-ink:    #A8405F;  /* pink text & links (5.9:1 on white) */
+  --pink-tint:   #FCEEF2;  /* selected cards, pink pills */
+  --pink-border: #E9B6C6;
+
+  /* Primary action — deep plum, softer than pure black */
+  --primary:       #2A1F24;
+  --primary-hover: #3D2F35;
+  --on-primary:    #FFFFFF;
+
+  /* Status */
+  --success-ink: #2F6A40; --success-tint: #E6F2E8; --success-line: #6BAF7E;
+  --yellow-ink:  #735600; --yellow-tint:  #FBF1D0; --yellow-line:  #E0B020;
+  --orange-ink:  #93400F; --orange-tint:  #FCE8DA; --orange-line:  #E8742A;
+  --danger-ink:  #B3263E; --danger-tint:  #FBE6EA; --danger-line:  #E0798B;
+  --neutral-ink: #5C5156; --neutral-tint: #F1ECEA; --neutral-line: #B4AAA6;
+
+  /* Track (timelines, progress) */
+  --track:      #E3DAD6;
+  --track-fill: #2A1F24;
+
+  --shadow-card: 0 1px 2px rgba(34, 27, 30, 0.04), 0 4px 16px rgba(34, 27, 30, 0.04);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg:            #141012;
+  --surface:       #1D181B;
+  --surface-inset: #262024;
+  --surface-hover: #241E21;
+
+  --border:        #352D31;
+  --border-strong: #4A4045;
+
+  --ink:   #F6EFF1;
+  --ink-2: #C2B6BB;
+  --ink-3: #968A90;
+
+  --pink:        #F29BB7;
+  --pink-ink:    #F5A3BD;
+  --pink-tint:   #3A2230;
+  --pink-border: #6B3A50;
+
+  /* Primary flips to a light fill so it still reads as "the" button */
+  --primary:       #F6EFF1;
+  --primary-hover: #E6DCDF;
+  --on-primary:    #1D181B;
+
+  --success-ink: #8FD19E; --success-tint: #1E3324; --success-line: #5DA571;
+  --yellow-ink:  #F2CF6A; --yellow-tint:  #3A2F12; --yellow-line:  #E0B020;
+  --orange-ink:  #F7A877; --orange-tint:  #3D2416; --orange-line:  #F08A45;
+  --danger-ink:  #F59AAA; --danger-tint:  #3E1A22; --danger-line:  #D0566C;
+  --neutral-ink: #C2B6BB; --neutral-tint: #2C2529; --neutral-line: #6E6268;
+
+  --track:      #3A3136;
+  --track-fill: #F6EFF1;
+
+  --shadow-card: none; /* borders do the separating in dark */
+  color-scheme: dark;
+}
+
+/* No prefers-color-scheme block: Bloom's ThemeController (src/components/theme) resolves
+   Light / Dark / Auto and sets data-theme="dark" itself, and removes the attribute for light.
+   Following the OS here would turn tokens dark for people who chose Light on a dark device. */
+
+/* ── Mapping the check-in badge onto the theme ───────────────── */
+.cib--none { --cib-line: var(--neutral-line); --cib-ink: var(--ink-3);       --cib-tint: transparent; }
+.cib--calm { --cib-line: var(--neutral-line); --cib-ink: var(--neutral-ink); --cib-tint: var(--neutral-tint); }
+.cib--soon { --cib-line: var(--yellow-line);  --cib-ink: var(--yellow-ink);  --cib-tint: var(--yellow-tint); }
+.cib--late { --cib-line: var(--orange-line);  --cib-ink: var(--orange-ink);  --cib-tint: var(--orange-tint); }

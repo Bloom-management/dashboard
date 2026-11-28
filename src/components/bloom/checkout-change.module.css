@@ -1,0 +1,14 @@
+.toggle { justify-self: start; }
+.form { display: grid; gap: 14px; padding: 18px; border: 1px solid #efebe1; border-radius: 16px; background: #fff; }
+.form h3 { margin: 0; font-size: 16px; }
+.form label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.form select { font-weight: 400; }
+.form textarea { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid #c9c4bb; border-radius: 12px; background: #fff; color: #2d2a1f; }
+.form textarea { min-height: 84px; resize: vertical; }
+.times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.actions button { min-height: 44px; }
+@media (max-width: 480px) {
+  .times { grid-template-columns: 1fr; }
+  .actions button { flex: 1 1 100%; }
+}

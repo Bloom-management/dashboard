@@ -70,7 +70,7 @@ class Operations(unittest.TestCase):
   self.assertEqual(scalar(f"select count(*) from jobs where property_id='{prop}';"),'1');self.assertEqual(scalar(f"select checkout_date from jobs where id='{job}';"),'2030-05-05')
   self.assertEqual(scalar(f"select count(*) from assignments where job_id='{job}' and ended_at is null;"),'1')
   self.assertEqual(len(self.events(uid,'extended')),1);body=self.events(uid,'extended')[0]['content']['body'];self.assertIn('May 3',body);self.assertIn('May 5',body)
-  self.assertTrue(json.loads(scalar("select public.bloom_jobs('2030-05-05','2030-05-05');",subject))[0]['canDecline'])
+  self.assertTrue(next(x for x in json.loads(scalar("select public.bloom_jobs('2030-05-05','2030-05-05');",subject)) if x['id']==job)['canDecline'])
   self.assertNotEqual(self.decline(job,subject,'',ok=False).returncode,0);self.decline(job,subject)
   sync(actor,sid,[event(end='2030-05-05')]);self.assertEqual(scalar(f"select count(*) from assignments where job_id='{job}' and ended_at is null;"),'0')
   self.assertIsNone(self.events(uid,'extended')[0]['content'])
