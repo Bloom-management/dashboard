@@ -874,8 +874,10 @@ main:has(.owner-drafts-page) .main-inner > :not(:has(.owner-drafts-page)):not(.o
   .bloom-owner .topbar.bloom-compact-header > .topbar-right { order:1; display:flex; align-items:center; justify-content:flex-end; gap:10px; width:auto; margin-left:auto; }
   .bloom-owner .topbar.bloom-compact-header > .topbar-right > :not(dialog) { flex:0 0 auto; width:auto; margin:0; }
   .bloom-owner .phone-toolbar { order:2; display:flex; align-items:center; gap:8px; width:100%; min-width:0; }
-  .bloom-owner .phone-toolbar > .calendar-type-toggle { flex:0 1 auto; min-width:0; }
-  .bloom-owner .phone-toolbar > .calendar-type-toggle .vt-btn { min-height:40px; padding:6px 12px; font-size:14px; }
+  /* Cleanings/Bookings pill (owner + admin): compact, on the left at its natural width. Specific enough to beat the older
+     narrow-topbar view-toggle rules (owner: order:3/width:100%; admin compact header: width:128px/100%, larger buttons). */
+  :is(.bloom-owner, .admin-hub) .topbar.bloom-compact-header .phone-toolbar > .calendar-type-toggle.view-toggle { order:0; width:auto; flex:0 1 auto; min-width:0; grid-column:auto; grid-row:auto; }
+  :is(.bloom-owner, .admin-hub) .topbar.bloom-compact-header .phone-toolbar > .calendar-type-toggle.view-toggle .vt-btn { flex:1 1 auto; min-width:0; min-height:40px; padding:6px 12px; font-size:14px; justify-content:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .bloom-owner .phone-cal-actions { display:flex; gap:8px; margin-left:auto; flex-shrink:0; }
   .bloom-owner .phone-cal-actions .bloom-button { min-height:44px; padding:8px 14px; white-space:nowrap; }
   .bloom-owner .phone-cal-actions .bloom-button.secondary { background:#fff; box-shadow:0 1px 3px #302f2612; }
@@ -891,9 +893,14 @@ main:has(.owner-drafts-page) .main-inner > :not(:has(.owner-drafts-page)):not(.o
   .bloom-owner .phone-view-nav .vt-btn { flex:1 1 0; min-width:0; flex-direction:column; justify-content:center; gap:2px; min-height:52px; padding:6px 2px; font-size:12px; white-space:nowrap; overflow:hidden; }
   .bloom-owner .phone-view-nav .vt-btn span { display:inline; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 }
-@media (max-width: 359px) {
-  .bloom-owner .phone-filters-button [class*=label] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
-  .bloom-owner .phone-filters-button { padding:8px 12px; }
+/* Owner + admin phone header: Today and the icon-only Filters button sit on the header with no fill. */
+@media (max-width: 600px) {
+  :is(.bloom-owner, .admin-hub) .topbar.bloom-compact-header .phone-cal-actions { gap:4px; }
+  :is(.bloom-owner, .admin-hub) .topbar.bloom-compact-header .phone-cal-actions .bloom-button.secondary,
+  :is(.bloom-owner, .admin-hub) .topbar.bloom-compact-header .phone-cal-actions .bloom-button.secondary:hover:not(:disabled) { background:transparent; box-shadow:none; border:0; color:var(--ink); }
+  :is(.bloom-owner, .admin-hub) .topbar.bloom-compact-header .phone-cal-actions .bloom-button { padding:8px 10px; }
+  :is(.bloom-owner, .admin-hub) .topbar.bloom-compact-header .phone-cal-actions .phone-filters-button { display:inline-grid; place-items:center; min-width:44px; padding:0; }
+  :is(.bloom-owner, .admin-hub) .topbar.bloom-compact-header .phone-cal-actions .phone-filters-button[data-active] { color:var(--pink-ink); }
 }
 /* Calendar source choices inside the owner Filters drawer. */
 .calendar-filter-sources { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; }
