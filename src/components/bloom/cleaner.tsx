@@ -30,7 +30,7 @@ import { Photos } from './photos';
 import { CleaningReport } from './cleaning-report';
 import { CleanerJourney } from './cleaner-journey';
 import { LocationDropdown } from './location-dropdown';
-import { mayClaim, mayWithdraw } from './job-policy';
+import { mayClaim, mayWithdraw, withdrawLabel } from './job-policy';
 import {BackButton} from './back-button';
 import {ButtonContent} from './button-content';
 import {CalendarFilters,CleanerPhoneMonth,PhoneMonths,useIsPhone} from './cleaner-mobile-calendar';
@@ -144,7 +144,7 @@ function LegacyJobDetail({ job, user, integration, onClose, onUpdate, refresh }:
       {job.myAssignmentId && <Photos key={`${job.id}-${job.myAssignmentId}`} job={job} user={user} integration={integration} onCoverage={setCoverage} />}
       {!!error && <ErrorNotice error={error} />}{busy && <p role="status">{busy === 'claim' ? 'Claiming your slot…' : busy === 'withdraw' ? 'Withdrawing…' : 'Completing job…'}</p>}
       {job.management!=='private' && (user.role === 'cleaner' || user.role === 'admin') && !job.myAssignmentId && <button className="bloom-button" disabled={!canClaim || !!busy} onClick={() => act('claim')}>{job.activeCleanerCount >= 2 ? 'Both slots are taken' : job.reviewRequired ? 'Paused for booking review' : job.status === 'open' && now >= Date.parse(job.endAt) ? 'Claims closed' : 'Claim this cleaning'}</button>}
-      {(user.role === 'cleaner' || user.role === 'admin') && job.myAssignmentId && job.status === 'open' && <><button className="bloom-button" disabled={!!busy || !coverage || job.reviewRequired || now < Date.parse(job.startAt)} onClick={() => act('complete')}>Complete whole job</button><p className="window-note">One assigned cleaner completes the job for everyone. {now < Date.parse(job.startAt) ? 'Completion opens at the cleaning start time.' : !coverage ? 'Add a ready photo in each room category first.' : 'The server checks all requirements before completing.'}</p>{withdrawalAllowed ? <button className="pill-row" disabled={!!busy} onClick={() => act('withdraw')}>Withdraw</button> : <p className="bloom-notice">It is less than six hours before the start. Contact your admin for reassignment.</p>}</>}
+      {(user.role === 'cleaner' || user.role === 'admin') && job.myAssignmentId && job.status === 'open' && <><button className="bloom-button" disabled={!!busy || !coverage || job.reviewRequired || now < Date.parse(job.startAt)} onClick={() => act('complete')}>Complete whole job</button><p className="window-note">One assigned cleaner completes the job for everyone. {now < Date.parse(job.startAt) ? 'Completion opens at the cleaning start time.' : !coverage ? 'Add a ready photo in each room category first.' : 'The server checks all requirements before completing.'}</p>{withdrawalAllowed ? <button className="pill-row" disabled={!!busy} onClick={() => act('withdraw')}>{withdrawLabel(job)}</button> : <p className="bloom-notice">It is less than six hours before the start. Contact your admin for reassignment.</p>}</>}
     </div></FitDialogContent></Modal>;
 }
 

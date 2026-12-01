@@ -12,7 +12,7 @@ import {RoomPicker} from './room-picker';
 import {HouseItems} from './drafts';
 import {ButtonContent} from '../button-content';
 import {Select} from '../../ui/select';
-import {mayWithdraw} from '../job-policy';
+import {mayWithdraw,passesToBackup,withdrawLabel} from '../job-policy';
 import {formatTime,money} from '../dates';
 import {CheckoutChange,reviewMessage,generalMessage} from '../checkout-change';
 import {GeneralCleaningCard} from '../general-cleaning';
@@ -108,7 +108,7 @@ function RoomVisitJourney({visit:v,user,busy,error,editable,live,onClose,onStart
    </div>
    <footer className={journey.footer}>
     {!started?editable&&<button className="bloom-button" disabled={busy||now<Date.parse(current.startAt)} onClick={onStart}>{busy?'Starting…':now<Date.parse(current.startAt)?`${countdown.beforeReminder?'Start reminder in':'Start in'} ${countdown.label}`:<ButtonContent icon={<Icon name="arrow-right"/>}>Start cleaning</ButtonContent>}</button>:live&&<button className="bloom-button" disabled={busy} onClick={onFinish}><ButtonContent icon={<Icon name="arrow-right"/>}>Start cleaning</ButtonContent></button>}
-    {current.status==='open'&&<div className={journey.withdrawAction}>{mayWithdraw(current,now)?<button className="bloom-button secondary" disabled={busy} onClick={()=>declines?setWithdrawing(true):onWithdraw()}>{current.canDecline?'Decline job':'Withdraw'}</button>:<p>For reassignment, contact your admin. Self-withdrawal closes six hours before start.</p>}</div>}
+    {current.status==='open'&&<div className={journey.withdrawAction}>{mayWithdraw(current,now)?<button className="bloom-button secondary" disabled={busy} onClick={()=>declines?setWithdrawing(true):onWithdraw()} data-one-line={passesToBackup(current)||undefined}>{withdrawLabel(current)}</button>:<p>For reassignment, contact your admin. Self-withdrawal closes six hours before start.</p>}</div>}
     {withdrawing&&<div className={journey.notes}><label htmlFor="room-withdraw-reason">Reason for declining<textarea id="room-withdraw-reason" required maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label><button className="bloom-button secondary" disabled={busy} onClick={()=>setWithdrawing(false)}>Keep assignment</button><button className="bloom-button" disabled={busy||!reason.trim()} onClick={onWithdraw}>Decline job</button></div>}
    </footer>
   </section></div>

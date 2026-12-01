@@ -28,6 +28,8 @@ export type CleanerJob = { houseId?:string|null;scopeRevision?:number;roomIdenti
   capacity?: number; compensationMode?: 'equal' | 'individual'; myAgreedPayCents?: number | null;
   staffingNeedsResolution?: boolean; bloomCoverageRequested?: boolean;
   withdrawalDeadlineExempt?: boolean;
+  /** An on-call backup is free for this cleaning, so it can be passed on up to two hours before start. */
+  backupAvailable?: boolean;
   canDecline?: boolean;
   jobInstructions?: string;
   changes: InlineChange[];

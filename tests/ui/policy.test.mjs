@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatTime, monthCells, monthRange, shiftMonth, todayIn, money } from '../../src/components/bloom/dates.ts';
-import { mayClaim, mayWithdraw } from '../../src/components/bloom/job-policy.ts';
+import { mayClaim, mayWithdraw, withdrawLabel } from '../../src/components/bloom/job-policy.ts';
 
 test('calendar labels survive leap years and month/year boundaries', () => {
   assert.deepEqual(monthRange('2028-02'), { from: '2028-02-01', to: '2028-02-29' });
@@ -22,6 +22,16 @@ test('self-withdrawal hint includes the exact six-hour boundary', () => {
   const boundary = Date.parse('2026-06-01T09:00:00Z');
   assert.equal(mayWithdraw(job, boundary), true);
   assert.equal(mayWithdraw(job, boundary + 1), false);
+});
+test('an on-call backup keeps withdrawal open until two hours before start', () => {
+  const job = { startAt: '2026-06-01T15:00:00Z', backupAvailable: true };
+  const boundary = Date.parse('2026-06-01T13:00:00Z');
+  assert.equal(mayWithdraw(job, boundary), true);
+  assert.equal(mayWithdraw(job, boundary + 1), false);
+  assert.equal(mayWithdraw({ ...job, backupAvailable: false }, boundary), false);
+  assert.equal(withdrawLabel(job), 'Pass to backup');
+  assert.equal(withdrawLabel({ ...job, backupAvailable: false }), 'Withdraw');
+  assert.equal(withdrawLabel({ ...job, canDecline: true }), 'Decline job');
 });
 test('claim hints never close the second slot and have no daily job limit', () => {
   const job = { status: 'open', reviewRequired: false, activeCleanerCount: 1, myAssignmentId: null, endAt: '2026-06-01T19:00:00Z' };
