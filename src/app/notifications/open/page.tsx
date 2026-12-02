@@ -1,6 +1,7 @@
 import {auth} from '@clerk/nextjs/server';
 import {redirect} from 'next/navigation';
-import {NotificationAccountSwitch,NotificationUnavailable} from '../../../components/push/notification-open';
+import {NotificationUnavailable} from '../../../components/push/notification-open';
+import {NotificationAutoSwitch} from '../../../components/push/account-switch';
 import {deviceId,pushRpc,type Delivery} from '../../../server/push/runtime';
 import '../../../styles/bloom-cleaner.css';
 export const dynamic='force-dynamic';
@@ -13,6 +14,8 @@ export default async function Page({searchParams}:{searchParams:Promise<{deliver
  if(!item)return <NotificationUnavailable/>;
  const identity=await auth();const returnTo=`/notifications/open?delivery=${delivery}`;
  if(!identity.userId)redirect(`/sign-in?redirect_url=${encodeURIComponent(returnTo)}`);
- if(identity.userId===item.subject&&/^\/(admin|owner|cleaner)(\?[^#\\]*)?$/.test(item.content.url))redirect(item.content.url);
- return <NotificationAccountSwitch returnTo={returnTo}/>;
+ if(!/^\/(admin|owner|cleaner)(\?[^#\\]*)?$/.test(item.content.url))return <NotificationUnavailable/>;
+ if(identity.userId===item.subject)redirect(item.content.url);
+ // Another account signed in on this device owns the alert: switch to it automatically.
+ return <NotificationAutoSwitch subject={item.subject} destination={item.content.url} returnTo={returnTo}/>;
 }

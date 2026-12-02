@@ -288,7 +288,8 @@ export function DesignGallery() {
 
       <Section title="Notifications">
         <div style={{ display: 'grid', gap: 40 }}>
-          <PhoneAndDesktop src="/design/frame?view=notification-switch" label="Notification for another account on this device" />
+          <PhoneAndDesktop src="/design/frame?view=notification-switched" label="Notification for another signed-in account · switched automatically" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=notification-switch" label="Notification for an account not signed in on this device" />
           <PhoneAndDesktop src="/design/frame?view=notification-gone" label="Notification no longer available" />
         </div>
       </Section>

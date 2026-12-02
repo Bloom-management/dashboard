@@ -14,6 +14,7 @@ import { designListings } from './fixtures';
 import { installOwnerFixtures } from './owner-fixtures';
 import { OwnerHub } from '../../../components/bloom/owner';
 import { NotificationAccountSwitch, NotificationUnavailable } from '../../../components/push/notification-open';
+import { AccountSwitchBanner } from '../../../components/push/account-switch';
 
 installDesignFetch();
 
@@ -53,6 +54,13 @@ function BookingJob({ jobId, cleaner = false }: { jobId: string; cleaner?: boole
   </div>;
 }
 
+/** The cleaner account after an automatic switch; Undo goes back to the admin account that was active before. */
+function SwitchedPreview() {
+  const [undone, setUndone] = useState(false);
+  const [banner, setBanner] = useState(true);
+  return <Suspense>{undone ? <AdminHub integration={bookingIntegration} /> : <CleanerHub integration={designIntegration} />}{banner && <AccountSwitchBanner name={cleanerUser.displayName.split(' ')[0]} role="Cleaner" onUndo={() => { enableBookingFixtures(); setUndone(true); }} onDone={() => setBanner(false)} />}</Suspense>;
+}
+
 export function FrameView({ view, jobId, step = 0, type = 'entire_home' }: { view: string; jobId?: string; step?: number; type?: 'entire_home' | 'room' }) {
   const [opened, setOpened] = useState(0);
   const reopen = () => setOpened(value => value + 1);
@@ -73,6 +81,8 @@ export function FrameView({ view, jobId, step = 0, type = 'entire_home' }: { vie
   if (view === 'create') return <div className="bloom-owner app" key={opened}>{reset}<OwnerCreateListing open listings={designListings} initialPage={step} initialListingType={type} onClose={reopen} onCreated={() => {}} onChanged={() => {}} /></div>;
   // Admin "Add property": step 0 import and address, step 1 listing details.
   if (view === 'admin-create') return <div className="bloom-cleaner app admin-hub" key={opened}>{reset}<Modal className="owner-create-dialog" title="Add listing" onClose={reopen}><div className="owner-create-body"><PropertyForm integration={adminIntegration} created={() => {}} houses={[{ id: 'design-house', name: 'Corktown House' }]} initialStep={step ? 1 : 0} initialListingType={type} /></div></Modal></div>;
+  // Tapped a notification for another signed-in account: Bloom switched automatically. Undo returns to the previous (admin) account.
+  if (view === 'notification-switched') return <SwitchedPreview />;
   if (view === 'notification-switch') return <NotificationAccountSwitch returnTo="/design" />;
   if (view === 'notification-gone') return <NotificationUnavailable />;
   return <p style={{ padding: 24 }}>Unknown design view “{view}”.</p>;
