@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import type {CalendarAddCleaning,CalendarAddResult} from '../../contracts/calendar-add';
 import type { OwnerCalendarBlock } from '../../contracts';
@@ -10,11 +10,8 @@ import { Modal } from './primitives';
 import { formatDate } from './dates';
 import {CleanerDayDialog} from './cleaner-day-dialog';
 import {OwnerJob} from './owner-job';
-import type {CleanerJob,SessionUser} from '../../contracts';
-import type {BloomIntegration} from './integration';
+import type {CleanerJob} from '../../contracts';
 
-/** The signed-in owner, so room cleanings can offer the general-cleaning card in the job dialog. */
-export const OwnerVisitContext=createContext<{user:SessionUser;integration:BloomIntegration}|null>(null);
 /** The shared job record the server sends with each owner cleaning; a bare stand-in for older responses. */
 function jobOf(c:CalendarAddCleaning):CleanerJob{
  if(c.job)return c.job;
@@ -46,7 +43,6 @@ export function ownerWeekSegments(month:string,blocks:OwnerCalendarBlock[]) {
  return weeks;
 }
 export function OwnerMonth({calendarType='bookings',month,blocks:allBlocks,onSelect,day,onDayChange,cleanings:allCleanings=[],onCleaningChanged,initialPropertyId,onCreated,onViewDate}:{calendarType?:'cleanings'|'bookings';cleanings?:CalendarAddCleaning[];onCleaningChanged?:()=>void;initialPropertyId?:string;onCreated?:(result:CalendarAddResult)=>void;onViewDate?:(date:string)=>void;month:string;blocks:OwnerCalendarBlock[];onSelect:(block:OwnerCalendarBlock)=>void;day?:string|null;onDayChange?:(day:string|null)=>void}) {
- const visitAccess=useContext(OwnerVisitContext);
  const [reportJob,setReportJob]=useState<string|null>(null);
  // Cancelled cleanings leave the grid and the day list; the day dialog keeps them in a collapsed section.
  const cleanings=useMemo(()=>allCleanings.filter(job=>job.status!=='cancelled'),[allCleanings]);
@@ -76,5 +72,5 @@ export function OwnerMonth({calendarType='bookings',month,blocks:allBlocks,onSel
    const detail=`${state}${conflict?' · Conflict':''} · ${formatDate(block.startDate)} to ${formatDate(block.endDate)}`;
    return <Tooltip.Root key={block.id}><Tooltip.Trigger delay={0} type="button" className={`owner-month-event owner-connected-stay ${block.kind}${block.removed?' removed':''}${conflict?' conflict':''}`} data-continues-before={continuesBefore||undefined} data-continues-after={continuesAfter||undefined} style={{background:ownerPropertyColor(block.propertyId),color:'#fff',height:barHeight,minHeight:barHeight,top:lane*laneHeight,left:6,width:`calc(${days*100}% + ${(days-1)} * var(--booking-gap) - 12px)`}} onClick={()=>onSelect(block)} aria-label={`${block.propertyName}, Source: ${source}, ${detail}`}><span className="owner-month-label">{block.propertyName}</span></Tooltip.Trigger><Tooltip.Portal><Tooltip.Positioner side="top" sideOffset={8} style={{zIndex:100}}><Tooltip.Popup className="bloom-booking-tooltip"><strong>{block.propertyName}</strong><span>Source: {source}</span><span>{detail}</span></Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal></Tooltip.Root>;
   })}{(calendarType==='cleanings'?cleanings:[]).filter(job=>job.date===date).map((job,lane)=><button type="button" key={job.id} className="owner-month-event owner-cleaning-event" style={{position:'absolute',top:lane*laneHeight,left:6,width:'calc(100% - 12px)',height:barHeight,minHeight:barHeight}} aria-label={`${job.propertyName} · Cleaning`} onClick={()=>{setSelectedJobId(null);setSelectedDay(date);}}><span className="owner-month-label">{job.propertyName}</span></button>)}</div></>;
- }}</BookingCalendar>{selectedDay&&!selectedJob&&<CleanerDayDialog calendarType={calendarType} date={selectedDay} jobs={calendarType==='cleanings'?dayJobs:[]} bookings={dayBlocks} onSelectBooking={block=>{setSelectedDay(null);onSelect(block);}} creation={{propertyId:initialPropertyId,onCreated:result=>onCreated?.(result),onViewDate}} onSelect={job=>setSelectedJobId(job.id)} onClose={()=>{const date=selectedDay;setSelectedDay(null);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`button[data-calendar-date="${date}"]`)?.focus());}}/>}{/* The job dialog shares the admin job frame and its styles. */}{selectedJob&&<div className="bloom-cleaner" style={{display:'contents'}}><Modal className="cleaner-day-dialog admin-job-dialog bloom-job-frame" title={`Manage cleaning · ${selectedJob.propertyName}`} onClose={()=>setSelectedJobId(null)}><OwnerJob key={selectedJob.id} cleaning={selectedJob} job={jobOf(selectedJob)} user={visitAccess?.user??null} onChanged={()=>onCleaningChanged?.()} onReport={()=>setReportJob(selectedJob.id)}/></Modal></div>}{reportJob&&<CleaningReport jobId={reportJob} onClose={()=>setReportJob(null)}/>}</>;
+ }}</BookingCalendar>{selectedDay&&!selectedJob&&<CleanerDayDialog calendarType={calendarType} date={selectedDay} jobs={calendarType==='cleanings'?dayJobs:[]} bookings={dayBlocks} onSelectBooking={block=>{setSelectedDay(null);onSelect(block);}} creation={{propertyId:initialPropertyId,onCreated:result=>onCreated?.(result),onViewDate}} onSelect={job=>setSelectedJobId(job.id)} onClose={()=>{const date=selectedDay;setSelectedDay(null);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`button[data-calendar-date="${date}"]`)?.focus());}}/>}{/* The job dialog shares the admin job frame and its styles. */}{selectedJob&&<div className="bloom-cleaner" style={{display:'contents'}}><Modal className="cleaner-day-dialog admin-job-dialog bloom-job-frame" title={`Manage cleaning · ${selectedJob.propertyName}`} onClose={()=>setSelectedJobId(null)}><OwnerJob key={selectedJob.id} cleaning={selectedJob} job={jobOf(selectedJob)} onChanged={()=>onCleaningChanged?.()} onClose={()=>setSelectedJobId(null)} onReport={()=>setReportJob(selectedJob.id)}/></Modal></div>}{reportJob&&<CleaningReport jobId={reportJob} onClose={()=>setReportJob(null)}/>}</>;
 }

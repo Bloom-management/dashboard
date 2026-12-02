@@ -42,7 +42,7 @@ export function RoomFinishDialog({visit,user,integration,onBack,onClose,onUpdate
  useEffect(()=>{heading.current?.focus({preventScroll:true});},[draft.step]);
  const included=current.rooms.filter(r=>r.included),index=({photos:0,supplies:1,maintenance:2,guest:3} as const)[draft.step];
  const selected=included.find(r=>r.propertyId===room)?.propertyId??included[0]?.propertyId;
- // General cleanings reach the shared items through the visit's anchor listing.
+ // Common-space cleanings reach the shared items through the visit's anchor listing.
  const general=!!current.job.generalCleaning,itemRooms=general?[{propertyId:current.job.propertyId,identifier:'Shared'}]:included;
  const spaces=current.spaces.filter(s=>room==='shared'?s.scope==='shared':s.propertyId===selected);
  const frozen=busy||!!draft.pending||current.job.reviewRequired||!hydrated;
@@ -116,7 +116,7 @@ export function RoomFinishDialog({visit,user,integration,onBack,onClose,onUpdate
 }
 
 /** Each unit keeps its own entry details, so access info is chosen per room. */
-/** Each included room's access; a general cleaning shows only the house's shared entry. */
+/** Each included room's access; a common-space cleaning shows only the house's shared entry. */
 export function RoomAccess({rooms,visit}:{rooms:RoomVisit['rooms'];visit?:RoomVisit}){
  const [room,setRoom]=useState(rooms[0]?.propertyId??'');
  if(visit?.job.generalCleaning)return <div className={roomStyles.houseItems}><h3><ReferenceIcon/>Access info</h3><SharedEntryCard entry={visit.sharedEntry??null}/></div>;

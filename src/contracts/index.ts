@@ -20,7 +20,7 @@ export type CleanerJob = { houseId?:string|null;scopeRevision?:number;roomIdenti
   reviewReason?: ReviewReason | null;
   /** A room visit switched to a cleaning of the shared spaces only. */
   generalCleaning?: boolean;
-  /** Why a general cleaning's rooms dropped out, when it came from a booking change. */
+  /** Why a common-space cleaning's rooms dropped out, when it came from a booking change. */
   generalReason?: ReviewReason | null;
   soloRateCents: number; sharedRateCents: number; activeCleanerCount: number;
   myAssignmentId: string | null; myCompletedPayCents: number | null;

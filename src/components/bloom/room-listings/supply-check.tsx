@@ -25,7 +25,7 @@ export function reportSupply(propertyId:string,jobId:string,item:RoomSupplyItem,
 }
 
 /** The whole-home supply questions, adapted for rooms: pick a unit or Shared, then report each item's level. */
-/** `sharedOnly`: general cleanings report the house's shared supplies only. */
+/** `sharedOnly`: common-space cleanings report the house's shared supplies only. */
 export function RoomSupplyCheck({rooms,jobId,startedAt,disabled=false,sharedOnly=false}:{rooms:{propertyId:string;identifier:string}[];jobId:string;startedAt:string|null;disabled?:boolean;sharedOnly?:boolean}){
  const [scopeChoice,setScope]=useState<'room'|'shared'|null>(null);
  const [room,setRoom]=useState(rooms[0]?.propertyId??'');

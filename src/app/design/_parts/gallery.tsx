@@ -180,9 +180,9 @@ export function DesignGallery() {
           <PhoneAndDesktop src="/design/frame?view=booking-day" label="2 · Day dialog · Cancelled section" height={900} />
           <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-cancelled" label="3 · Admin cleaning · guest cancelled + notifications" height={900} />
           <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-late" label="4 · Admin cleaning · checkout and check-in, cleaner notified" height={900} />
-          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-visit-review" label="5 · General cleaning · admin switches a held room visit (guest extended)" height={900} />
-          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-visit-cancelled" label="5 · General cleaning · admin revives a cancelled room visit" height={900} />
-          <PhoneAndDesktop src="/design/frame?view=booking-cleaner&job=bc-general" label="5 · General cleaning · cleaner view, Decline, notification" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-visit-review" label="5 · Common-space cleaning · admin switches a held room visit (guest extended)" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-job&job=bc-visit-cancelled" label="5 · Common-space cleaning · admin revives a cancelled room visit" height={900} />
+          <PhoneAndDesktop src="/design/frame?view=booking-cleaner&job=bc-general" label="5 · Common-space cleaning · cleaner view, Decline, notification" height={900} />
           <PhoneAndDesktop src={ownerFrame('view=calendar&designDay=tomorrow&cancelled=1')} label="2 + 4 · Owner calendar · day opened, Cancelled list expanded, change checkout time" height={900} />
         </div>
       </Section>

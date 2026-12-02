@@ -80,6 +80,7 @@ python3 -B "$BLOOM_REPO/supabase/tests/test_practice_withdrawal.py"
 python3 -B "$BLOOM_REPO/supabase/tests/test_on_call.py"
 python3 -B "$BLOOM_REPO/supabase/tests/test_checkout_change.py"
 python3 -B "$BLOOM_REPO/supabase/tests/test_room_visit_general.py"
+python3 -B "$BLOOM_REPO/supabase/tests/test_owner_job_changes.py"
 python3 -B "$BLOOM_REPO/supabase/tests/test_backup_withdrawal.py"
 
 python3 -B "$BLOOM_REPO/supabase/tests/test_maintenance.py"

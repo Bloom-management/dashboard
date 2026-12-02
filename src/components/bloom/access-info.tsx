@@ -40,7 +40,7 @@ const parkingIcon=<svg viewBox="0 0 24 24" width="36" height="36" fill="none" st
 export function AccessInfoPlaceholder({note}:{note:string}){
  return <div className={styles.grid}>{(['entry','parking'] as const).map(kind=><article className={`${styles.card} ${styles.placeholder}`} key={kind}><header>{kind==='entry'?entryIcon:parkingIcon}</header><h3>{kind==='entry'?'Entry':'Parking'}</h3><p className={styles.summary}><span>{note}</span></p></article>)}</div>;
 }
-/** The house's shared entry (main door), read-only. General cleanings show only this. */
+/** The house's shared entry (main door), read-only. Common-space cleanings show only this. */
 export function SharedEntryCard({entry}:{entry:SharedEntry|null}){
  const [open,setOpen]=useState(false);
  return <><div className={styles.grid}><article className={styles.card}><header>{entryIcon}</header><h3>Shared entry</h3>{entry?<button className={styles.summary} type="button" onClick={()=>setOpen(true)}><span>{entry.code?`Entry code: ${entry.code}`:entry.entryNotes||'View entry information'}</span><Icon name="right"/></button>:<p className={styles.summary}><span>Not added yet</span></p>}</article></div>

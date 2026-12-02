@@ -18,8 +18,8 @@ const reviewLabels:Record<ReviewReason,string>={cancelled:'Guest cancelled',remo
 export function reviewLabel(job:Pick<CleanerJob,'reviewReason'>){return reviewLabels[job.reviewReason??'changed'];}
 /** What put a held cleaning on hold, in plain words. */
 export function reviewMessage(job:Pick<CleanerJob,'reviewReason'>){return reviewCopy[job.reviewReason??'changed'];}
-/** A room visit that became a general cleaning after a booking change says so. */
-export function generalMessage(job:Pick<CleanerJob,'generalCleaning'|'generalReason'>){return job.generalCleaning&&job.generalReason?`${reviewCopy[job.generalReason]} This will now be a general cleaning.`:null;}
+/** A room visit that became a common-space cleaning after a booking change says so. */
+export function generalMessage(job:Pick<CleanerJob,'generalCleaning'|'generalReason'>){return job.generalCleaning&&job.generalReason?`${reviewCopy[job.generalReason]} This will now be a common-space cleaning.`:null;}
 
 /** Property-local HH:MM for an instant. */
 export function localClock(instant:string,timezone:string){

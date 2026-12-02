@@ -1,4 +1,4 @@
-"""Room visits switched to a general cleaning of the shared spaces."""
+"""Room visits switched to a common-space cleaning of the shared spaces."""
 import json,unittest,uuid
 from test_database import sql,scalar
 import test_room_visits as rv
@@ -16,13 +16,13 @@ class GeneralCleaning(unittest.TestCase):
   sql(f"insert into public.house_shared_entry values('{self.house}','{{\"entryType\":\"keypad\",\"code\":\"FRONT-1\",\"entryNotes\":\"Main door\"}}');")
   tomorrow=scalar(f"select '{self.day}'::date+1;");self.attach(0,tomorrow)
   self.assertTrue(self.visit(j)['job']['reviewRequired'])
-  # Owners do not set Bloom pay.
-  self.assertIn('FORBIDDEN',self.general(j,self.owner).stderr)
+  # Only managers of the visit switch it; an owner of other listings cannot.
+  self.assertIn('NOT_FOUND',self.general(j,self.outsider).stderr)
   self.assertIn('VALIDATION_ERROR',self.general(j,data={'payCents':6001,'hostChargeCents':8000}).stderr)
   key=str(uuid.uuid4());before=self.visit(j,self.admin)['job']['version'];r=self.general(j,key=key,version=before);self.assertEqual(r.returncode,0,r.stderr)
   v=self.visit(j,self.admin);job=v['job']
   self.assertTrue(job['generalCleaning']);self.assertFalse(job['reviewRequired']);self.assertEqual(job['status'],'open')
-  self.assertEqual(job['generalReason'],'extended');self.assertTrue(job['propertyName'].endswith(' General cleaning'),job['propertyName'])
+  self.assertEqual(job['generalReason'],'extended');self.assertTrue(job['propertyName'].endswith(' Common-space cleaning'),job['propertyName'])
   self.assertEqual(job['soloRateCents'],6000);self.assertEqual(v['hostChargeCents'],8000);self.assertEqual(job['activeCleanerCount'],1)
   self.assertEqual(sorted(s['scope'] for s in v['spaces']),['shared']*3)
   # The extended room is cleaned on its own new day, in a separate visit.
@@ -33,7 +33,7 @@ class GeneralCleaning(unittest.TestCase):
   self.assertEqual(mine['sharedEntry']['code'],'FRONT-1');self.assertTrue(mine['generalDeclinable']);self.assertEqual(mine['rooms'],[])
   self.assertNotIn('PRIVATE-1',json.dumps(mine))
   body=scalar(f"select private.notification_content(id,now(),false)->>'body' from private.notification_events where job_id='{j}' and user_id='{cid}' and kind='general';")
-  self.assertIn('is now a general cleaning of the shared areas',body);self.assertIn('Pay: $60.',body)
+  self.assertIn('is now a common-space cleaning.',body);self.assertIn('Pay: $60.',body)
   # Retries replay; a second switch is refused.
   self.assertEqual(self.general(j,key=key,version=before).returncode,0)
   self.assertIn('INVALID_STATE',self.general(j).stderr)

@@ -41,7 +41,7 @@ export const bookingJobs: CleanerJob[] = [
   job('bc-gone-1', '88 Corktown Row', tomorrow, { status: 'cancelled', activeCleanerCount: 0 }),
   job('bc-gone-2', 'Midtown Studio 4B', tomorrow, { status: 'cancelled', activeCleanerCount: 0 }),
   job('bc-visit-review', '4903 Lincoln Blvd', tomorrow, { houseId: 'design-lincoln', propertyId: 'design-dh1', roomIdentifiers: ['DH 1'], reviewRequired: true, reviewReason: 'extended', activeCleanerCount: 1, soloRateCents: 4500 }),
-  // A visit cancelled when its only room's guest extended; a manager can still turn it into a general cleaning.
+  // A visit cancelled when its only room's guest extended; a manager can still turn it into a common-space cleaning.
   job('bc-visit-cancelled', '1450 Brooklyn St', tomorrow, { houseId: 'design-brooklyn', propertyId: 'design-b1', roomIdentifiers: ['B 1'], status: 'cancelled', activeCleanerCount: 0, soloRateCents: 4500 }),
   // Already switched: the cleaner's view, with the option to decline.
   job('bc-general', '4903 Lincoln Blvd', localDay(3), { houseId: 'design-lincoln', propertyId: 'design-dh2', generalCleaning: true, activeCleanerCount: 1, myAssignmentId: 'design-assignment', soloRateCents: 6000 }),
@@ -68,15 +68,18 @@ function visit(id: string): RoomVisit | undefined {
     completion: { photos: false, supplies: false, maintenance: false },
     rooms, spaces: current.generalCleaning ? sharedSpaces.filter(space => !generalChoice.has(id) || generalChoice.get(id)!.includes(space.id)) : [...rooms.filter(r => r.included).map(r => ({ ...sharedSpaces[0], id: `sp-${r.id}`, label: `${r.identifier} bedroom`, type: 'bedrooms' as never, scope: 'room' as const, propertyId: r.propertyId })), ...sharedSpaces], proposals: [],
     sharedEntry: current.generalCleaning ? sharedEntry : null, generalDeclinable: cleaner && current.activeCleanerCount > 0,
-    ...(cleaner ? {} : { generalSpaces: sharedSpaces.map(space => ({ id: space.id, label: space.label.replace(/^Shared /, '').replace(/^./, c => c.toUpperCase()), kind: String(space.type), selected: !generalChoice.has(id) || generalChoice.get(id)!.includes(space.id) })) }),
+    ...(cleaner ? {} : { commonPricing, generalSpaces: sharedSpaces.map(space => ({ id: space.id, label: space.label.replace(/^Shared /, '').replace(/^./, c => c.toUpperCase()), kind: String(space.type), selected: !generalChoice.has(id) || generalChoice.get(id)!.includes(space.id) })) }),
   };
 }
 const dollars = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
-const generalNotice = (current: CleanerJob) => `${current.propertyName} on ${md(current.checkoutDate)} is now a general cleaning of the shared areas. Pay: ${dollars(current.soloRateCents / Math.max(current.activeCleanerCount, 1))}. You’re still assigned. Decline in the cleaning if it no longer works for you.`;
-/** Switch to a general cleaning, as the database does: rooms leave, review clears, pay is the manager's, cleaners hear. */
-function switchToGeneral(id: string, data: { payCents: number; hostChargeCents?: number; spaces?: string[] }) {
+const generalNotice = (current: CleanerJob) => `${current.propertyName} on ${md(current.checkoutDate)} is now a common-space cleaning. Pay: ${dollars(current.soloRateCents / Math.max(current.activeCleanerCount, 1))}. You’re still assigned. Decline in the cleaning if it no longer works for you.`;
+/** Switch to a common-space cleaning, as the database does: rooms leave, review clears, pay is the manager's, cleaners hear. */
+/** The house's common-space price; owners of Bloom visits send no pay and get it, as the database does. */
+const commonPricing = { hostCents: 4500, poolCents: 3000 };
+function switchToGeneral(id: string, input: { payCents?: number; hostChargeCents?: number; spaces?: string[] }) {
   const current = byId(id);
   if (!current) return undefined;
+  const data = { ...input, payCents: input.payCents ?? commonPricing.poolCents, hostChargeCents: input.hostChargeCents ?? commonPricing.hostCents };
   Object.assign(current, { generalCleaning: true, reviewRequired: false, reviewReason: null, status: 'open', soloRateCents: data.payCents, sharedRateCents: data.payCents / 2, roomIdentifiers: [], version: current.version + 1 });
   if (data.hostChargeCents != null) generalHost.set(id, data.hostChargeCents);
   if (data.spaces) generalChoice.set(id, data.spaces);

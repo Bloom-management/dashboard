@@ -2,6 +2,7 @@
 import {RoomSpaces} from './room-listings/spaces';
 import {CheckoutChange,reviewLabel,reviewMessage,generalMessage} from './checkout-change';
 import {GeneralCleaningCard} from './general-cleaning';
+import {JobChanges} from './job-changes';
 import {CalendarSourceBrand} from './booking-source-card';
 import {BookingSourceCard} from './booking-source-card';
 import {PropertyThumbnailSettings} from './property-thumbnail';
@@ -34,7 +35,6 @@ import type { OwnerListing, OwnerListingsPage } from '../../contracts/owner-hub'
 import { PropertyPeoplePanel } from './property-people';
 import { PendingInvitations } from './pending-invitations';
 import { InvitePerson } from './invite-person';
-import { DatePicker } from './date-picker';
 import { CleaningConfiguration, CompletionReport } from './cleaning-config';
 import { LocationDropdown } from './location-dropdown';
 import { BookingCalendar } from '../ui/calendar';
@@ -219,24 +219,12 @@ function Properties({integration,initialPropertyId}:{integration:BloomIntegratio
 }
 
 export function AdminJob({ job, user, integration, close, reload }: { job: CleanerJob; user: SessionUser; integration: BloomIntegration; close: () => void; reload: () => void }) {
-  const [reason, setReason] = useState('');
-  const [checkoutDate, setCheckoutDate] = useState(job.checkoutDate);
-  const mutation = useMutation();
   const load = useCallback((signal: AbortSignal) => integration.admin ? integration.admin.assignments(job.id, signal) : Promise.resolve(null), [integration, job.id]);
   const assignments = useResource(load);
-  // Room units photograph the visit's own spaces (shared spaces only once it is a general cleaning).
+  // Room units photograph the visit's own spaces (shared spaces only once it is a common-space cleaning).
   const loadVisit = useCallback((signal: AbortSignal) => job.houseId ? request<RoomVisit>(`/jobs/${job.id}/room-visit`, { signal }) : Promise.resolve(null), [job.id, job.houseId]);
   const visit = useResource(loadVisit);
-  /** Job-level actions; staffing changes live in JobStaffing. */
-  async function change(action: 'cancel' | 'keep' | 'reschedule' | 'resolve-cancel') {
-    const common = { reason: reason.trim(), expectedVersion: job.version };
-    if (!common.reason) return;
-    const body = action === 'cancel' ? common : { ...common, action: action === 'resolve-cancel' ? 'cancel' : action, ...(action === 'reschedule' ? { checkoutDate } : {}) };
-    const done = await mutation.run({ job: job.id, action, body }, key => request(`/admin/jobs/${encodeURIComponent(job.id)}/${action === 'cancel' ? 'cancel' : 'resolve-change'}`, { body, key }));
-    if (done) { close(); reload(); } else { assignments.reload(); reload(); }
-  }
-  return <article className={styles.detail}><div className={styles.detailToolbar}><h2>Manage job and view photos</h2></div><div className="detail-hero"><h2>{job.propertyName}</h2><p>{formatDate(job.checkoutDate)} · {formatTime(job.startAt, job.timezone)}–{formatTime(job.endAt, job.timezone)} · {job.timezone}</p><p>{job.status} · {job.activeCleanerCount}/2 assigned</p></div><div className="detail-body"><Changes changes={job.changes} />{job.reviewRequired&&<p role="alert" className="bloom-notice">{reviewMessage(job)}</p>}{!job.reviewRequired&&generalMessage(job)&&<p role="status" className="bloom-notice">{generalMessage(job)}</p>}{job.status==='open'&&<JobStaffing job={job} integration={integration} assignments={assignments} onChanged={reload}/>}<CheckoutChange key={`checkout:${job.id}:${job.version}`} job={job} onSaved={reload}/><GeneralCleaningCard key={`general:${job.id}:${job.version}`} job={job} user={user} onChanged={()=>{reload();visit.reload();}}/>{job.jobInstructions&&<section aria-label="Job comments"><h3>Job comments</h3><p style={{whiteSpace:'pre-wrap'}}>{job.jobInstructions}</p></section>}{job.status==='open'&&!job.houseId?<AdminPricingEditor key={`${job.id}:${job.version}`} id={job.id} cents={job.soloRateCents} version={job.version} onSaved={reload}/>:<section className="bloom-admin-card"><h3>Cleaner payout</h3>{job.status==='completed'?(assignments.loading?<Loading/>:assignments.error?<ErrorNotice error={assignments.error} retry={assignments.reload}/>:assignments.data?.length?<ul className="bloom-job-payouts">{assignments.data.map(person=><li key={person.id}><span className="bloom-job-payout-avatar"><CleanerAvatar name={person.cleanerName} url={person.avatarUrl}/></span><span>{person.cleanerName}: <strong>{person.completedPayCents!=null?money(person.completedPayCents):'Payout unavailable'}</strong></span></li>)}</ul>:<p>No cleaner payouts recorded.</p>):<p>Solo {money(job.soloRateCents)} · Shared {money(job.sharedRateCents)} per cleaner</p>}</section>}{job.status==='completed'?<CompletionReport jobId={job.id} propertyName={job.propertyName} date={job.checkoutDate}/>:(!job.houseId||visit.data)&&<Photos job={job} user={user} integration={integration} rooms={visit.data?.spaces} />}{job.status === 'open' && <div className="bloom-form"><h3>Job changes</h3><label>Reason for change<textarea required value={reason} onChange={event => setReason(event.target.value)} /></label>{job.reviewRequired && <><p className="bloom-notice">Resolve it before claiming or completion can resume.</p>{!job.houseId&&<DatePicker label="New checkout date" value={checkoutDate} onChange={setCheckoutDate} />}<div className="bloom-actions">{!job.houseId&&<><button className="bloom-button" disabled={mutation.busy || !reason.trim()} onClick={() => change('keep')}>Keep schedule</button><button className="bloom-button" disabled={mutation.busy || !reason.trim() || !checkoutDate} onClick={() => change('reschedule')}>Reschedule</button></>}<button className="bloom-button secondary" disabled={mutation.busy || !reason.trim()} onClick={() => change('resolve-cancel')}>Resolve by cancelling</button></div></>}
-      <button className="bloom-button secondary" disabled={mutation.busy || !reason.trim()} onClick={() => change('cancel')}>Cancel job</button></div>}<Result mutation={mutation} /></div></article>;
+  return <article className={styles.detail}><div className={styles.detailToolbar}><h2>Manage job and view photos</h2></div><div className="detail-hero"><h2>{job.propertyName}</h2><p>{formatDate(job.checkoutDate)} · {formatTime(job.startAt, job.timezone)}–{formatTime(job.endAt, job.timezone)} · {job.timezone}</p><p>{job.status} · {job.activeCleanerCount}/2 assigned</p></div><div className="detail-body"><Changes changes={job.changes} />{job.reviewRequired&&<p role="alert" className="bloom-notice">{reviewMessage(job)}</p>}{!job.reviewRequired&&generalMessage(job)&&<p role="status" className="bloom-notice">{generalMessage(job)}</p>}{job.status==='open'&&<JobStaffing job={job} integration={integration} assignments={assignments} onChanged={reload}/>}<CheckoutChange key={`checkout:${job.id}:${job.version}`} job={job} onSaved={reload}/><GeneralCleaningCard key={`general:${job.id}:${job.version}`} job={job} admin onChanged={()=>{reload();visit.reload();}}/>{job.jobInstructions&&<section aria-label="Job comments"><h3>Job comments</h3><p style={{whiteSpace:'pre-wrap'}}>{job.jobInstructions}</p></section>}{job.status==='open'&&!job.houseId?<AdminPricingEditor key={`${job.id}:${job.version}`} id={job.id} cents={job.soloRateCents} version={job.version} onSaved={reload}/>:<section className="bloom-admin-card"><h3>Cleaner payout</h3>{job.status==='completed'?(assignments.loading?<Loading/>:assignments.error?<ErrorNotice error={assignments.error} retry={assignments.reload}/>:assignments.data?.length?<ul className="bloom-job-payouts">{assignments.data.map(person=><li key={person.id}><span className="bloom-job-payout-avatar"><CleanerAvatar name={person.cleanerName} url={person.avatarUrl}/></span><span>{person.cleanerName}: <strong>{person.completedPayCents!=null?money(person.completedPayCents):'Payout unavailable'}</strong></span></li>)}</ul>:<p>No cleaner payouts recorded.</p>):<p>Solo {money(job.soloRateCents)} · Shared {money(job.sharedRateCents)} per cleaner</p>}</section>}{job.status==='completed'?<CompletionReport jobId={job.id} propertyName={job.propertyName} date={job.checkoutDate}/>:(!job.houseId||visit.data)&&<Photos job={job} user={user} integration={integration} rooms={visit.data?.spaces} />}<JobChanges job={job} scope="admin" onDone={() => { close(); reload(); }} onFailed={() => { assignments.reload(); reload(); }} /></div></article>;
 }
 function bookingLabel(block: OwnerCalendarBlock) {
   if (block.label) return block.label;

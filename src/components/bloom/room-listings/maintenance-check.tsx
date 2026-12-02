@@ -64,7 +64,7 @@ function IssueNote({item,job,user,integration,initial,disabled}:{item:RoomSupply
 
 /** The whole-home maintenance cards, adapted for rooms: pick a unit or Shared, then mark each item. */
 /** `wholeHome`: an entire home's own checks, shown under the standard checklist (no Room/Shared split or item notes). */
-/** `sharedOnly`: general cleanings check the house's shared items only. */
+/** `sharedOnly`: common-space cleanings check the house's shared items only. */
 export function RoomMaintenanceCheck({rooms,job,user,integration,startedAt,disabled=false,wholeHome=false,sharedOnly=false}:{rooms:{propertyId:string;identifier:string}[];job:CleanerJob;user:SessionUser;integration:BloomIntegration;startedAt:string|null;disabled?:boolean;wholeHome?:boolean;sharedOnly?:boolean}){
  const jobId=job.id;
  // Item notes belong to house visits; entire-home checks have none.

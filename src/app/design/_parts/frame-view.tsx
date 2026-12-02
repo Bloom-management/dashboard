@@ -63,7 +63,7 @@ export function FrameView({ view, jobId, step = 0, type = 'entire_home' }: { vie
   // Admin calendar on the booking scenarios: held cleanings say why, cancelled ones sit under "Cancelled".
   if (view === 'screen:booking-admin') return <Suspense><AdminHub integration={bookingIntegration} /><OpenCalendarDay /></Suspense>;
   if (view === 'booking-job') return <BookingJob jobId={jobId ?? 'bc-late'} />;
-  // The assigned cleaner's side of a room visit switched to a general cleaning.
+  // The assigned cleaner's side of a room visit switched to a common-space cleaning.
   if (view === 'booking-cleaner') return <BookingJob jobId={jobId ?? 'bc-general'} cleaner />;
   if (view === 'booking-day') return <div className="bloom-cleaner app" key={opened}>{reset}<CleanerDayDialog date={bookingJobs[0].checkoutDate} jobs={bookingJobs.filter(item => !item.houseId)} onSelect={() => {}} onClose={() => {}} /></div>;
   if (view === 'hub') return <Suspense><CleanerHub integration={designIntegration} /></Suspense>;

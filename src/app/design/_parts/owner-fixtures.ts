@@ -35,7 +35,7 @@ export const ownerCleanings: CalendarAddCleaning[] = [
   cleaning('c1', trumbull, -6, 'completed', ['Alexis Thomas']), cleaning('c2', trumbull, 1, 'open', ['Alexis Thomas', 'Sam Patel']), cleaning('c3', trumbull, 4, 'open', []),
   cleaning('c4', canfield, -4, 'completed', ['Sam Patel']), cleaning('c5', canfield, 3, 'open', ['Priya Shah']), cleaning('c6', roomA, 1, 'open', []), cleaning('c7', roomB, 0, 'open', ['Alexis Thomas']),
   cleaning('c9', canfield, 1, 'cancelled', []),
-  // Room B's guest extended, so its owner-managed visit was cancelled; the owner can make it a general cleaning.
+  // Room B's guest extended, so its owner-managed visit was cancelled; the owner can make it a common-space cleaning.
   { ...cleaning('c10', roomB, 1, 'cancelled', []), propertyName: 'Corktown House', management: 'private', houseId: 'design-house' },
 ];
 
@@ -176,7 +176,7 @@ export function installOwnerFixtures() {
     // Checkout changes save in memory so the owner calendar shows the new window.
     const moved = method === 'POST' ? p.match(/^\/jobs\/([^/]+)\/checkout-change$/)?.[1] : undefined;
     const target = ownerCleanings.find(item => item.id === moved);
-    // Switching a cancelled room visit to a general cleaning reopens it in memory.
+    // Switching a cancelled room visit to a common-space cleaning reopens it in memory.
     const switching = method === 'POST' ? p.match(/^\/jobs\/([^/]+)\/room-visit$/)?.[1] : undefined;
     const visitCleaning = ownerCleanings.find(item => item.id === switching);
     if (visitCleaning && typeof init?.body === 'string') {
