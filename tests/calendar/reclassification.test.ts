@@ -71,13 +71,31 @@ test('reservation kind without positive evidence or with review flag never creat
   }
 });
 
-test('nonidentical unknown occupancy overlapping a reservation holds its turnover without creating another', () => {
-  const data = { ...classification('unknown').events[0], uid: 'synthetic-overlap@airbnb.com', endDate: '2026-11-02' };
-  const mixed = { ...initial, events: [...initial.events, { ...data, contentHash: hash(data) }] };
-  const result = run({ events: [], jobs: [], notices: [] }, mixed);
-  assert.equal(result.state.jobs.length, 1);
-  assert.equal(result.state.jobs[0].reviewRequired, true);
-  assert.deepEqual(run(result.state, mixed).effects, []);
+test('blocked and unknown occupancy overlapping a confirmed reservation never pauses its turnover', () => {
+  for (const kind of ['unknown', 'blocked'] as const) {
+    const data = { ...classification(kind).events[0], uid: `synthetic-overlap-${kind}@airbnb.com`, endDate: '2026-11-02' };
+    const mixed = { ...initial, events: [...initial.events, { ...data, contentHash: hash(data) }] };
+    const result = run({ events: [], jobs: [], notices: [] }, mixed);
+    assert.equal(result.state.jobs.length, 1);
+    assert.equal(result.state.jobs[0].reviewRequired, false);
+    assert.deepEqual(run(result.state, mixed).effects, []);
+  }
+});
+
+test('human resolution on an overlapping reservation stays sticky when only the sibling reservation changes', () => {
+  const sibling = { ...initial.events[0], uid: 'synthetic-sibling@airbnb.com', startDate: '2026-10-31', endDate: '2026-11-02' };
+  const both = { ...initial, events: [...initial.events, { ...sibling, contentHash: hash(sibling) }] };
+  const initialOverlap = run({ events: [], jobs: [], notices: [] }, both);
+  assert.equal(initialOverlap.state.jobs.every(j => j.reviewRequired), true);
+  // Human resolves the original job with keep.
+  const firstJob = initialOverlap.state.jobs.find(j => j.checkoutDate === '2026-11-01')!;
+  firstJob.reviewRequired = false;
+  firstJob.reviewResolved = true;
+  // Sibling shifts dates on a later sync; the resolved job must stay unpaused.
+  const shiftedSibling = { ...sibling, endDate: '2026-11-03' };
+  const nextSnap = { ...initial, events: [...initial.events, { ...shiftedSibling, contentHash: hash(shiftedSibling) }] };
+  const next = run(initialOverlap.state, nextSnap);
+  assert.equal(next.state.jobs.find(j => j.checkoutDate === '2026-11-01')!.reviewRequired, false);
 });
 
 test('nonidentical same-checkout reservations produce one held turnover', () => {

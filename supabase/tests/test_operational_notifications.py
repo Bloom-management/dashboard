@@ -63,17 +63,15 @@ class Operations(unittest.TestCase):
   self.assertIsNone([x for x in self.events(uid,'available') if job in x['data']['jobs']][0]['content'])
   sql(f"update assignments set ended_at=now(),end_reason='withdrawn',withdrawal_comment='Unable' where job_id='{job}';")
   self.assertEqual(len([x for x in self.events(aid,'coverage') if x['job']==job]),2)
- def test_extension_retains_identity_and_assignments_then_allows_comment_decline(self):
+ def test_extension_voids_old_date_notifies_cleaner_and_stands_new_date(self):
   actor,prop,sid,_=source();sync(actor,sid,[event()]);job=scalar(f"select id from jobs where property_id='{prop}';");subject,uid=make_user()
   sql(f"insert into assignments(job_id,cleaner_id,slot) values('{job}','{uid}',1);")
   sync(actor,sid,[event(end='2030-05-05')]);sync(actor,sid,[event(end='2030-05-05')])
-  self.assertEqual(scalar(f"select count(*) from jobs where property_id='{prop}';"),'1');self.assertEqual(scalar(f"select checkout_date from jobs where id='{job}';"),'2030-05-05')
-  self.assertEqual(scalar(f"select count(*) from assignments where job_id='{job}' and ended_at is null;"),'1')
-  self.assertEqual(len(self.events(uid,'extended')),1);body=self.events(uid,'extended')[0]['content']['body'];self.assertIn('May 3',body);self.assertIn('May 5',body)
-  self.assertTrue(next(x for x in json.loads(scalar("select public.bloom_jobs('2030-05-05','2030-05-05');",subject)) if x['id']==job)['canDecline'])
-  self.assertNotEqual(self.decline(job,subject,'',ok=False).returncode,0);self.decline(job,subject)
-  sync(actor,sid,[event(end='2030-05-05')]);self.assertEqual(scalar(f"select count(*) from assignments where job_id='{job}' and ended_at is null;"),'0')
-  self.assertIsNone(self.events(uid,'extended')[0]['content'])
+  self.assertEqual(scalar(f"select count(*) from jobs where property_id='{prop}';"),'2')
+  self.assertEqual(scalar(f"select status||':'||moved_to_date::text from jobs where id='{job}';"),'cancelled:2030-05-05')
+  self.assertEqual(scalar(f"select count(*) from assignments where job_id='{job}' and ended_at is null;"),'0')
+  self.assertEqual(len(self.events(uid,'cancelled')),1)
+  self.assertEqual(scalar(f"select status from jobs where property_id='{prop}' and checkout_date='2030-05-05';"),'open')
  def test_started_and_ambiguous_stays_are_not_moved(self):
   actor,prop,sid,_=source();sync(actor,sid,[event()]);job=scalar(f"select id from jobs where property_id='{prop}';")
   sql(f"update jobs set started_at=start_at where id='{job}';");sync(actor,sid,[event(end='2030-05-05')])

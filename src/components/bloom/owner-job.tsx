@@ -14,6 +14,7 @@ export function OwnerJob({cleaning,job,onChanged,onReport,onClose}:{cleaning:Cal
  return <article className={styles.detail}><div className={styles.detailToolbar}><h2>Manage cleaning</h2></div>
   <div className="detail-hero"><h2>{job.propertyName}</h2><p>{formatDate(job.checkoutDate)} · {formatTime(job.startAt,job.timezone)}–{formatTime(job.endAt,job.timezone)} · {job.timezone}</p><p>{job.status} · {job.activeCleanerCount}/{job.capacity??2} assigned</p></div>
   <div className="detail-body">
+   {job.status==='cancelled'&&job.movedToDate&&<p className="bloom-notice">Moved: {formatDate(job.checkoutDate)} → {formatDate(job.movedToDate)}.</p>}
    <Changes changes={job.changes}/>
    {job.reviewRequired&&<p role="alert" className="bloom-notice">{reviewMessage(job)}</p>}{!job.reviewRequired&&generalMessage(job)&&<p role="status" className="bloom-notice">{generalMessage(job)}</p>}
    {job.status!=='cancelled'&&<section className="bloom-admin-card"><h3>Who&apos;s working</h3><p>{names.length?names.join(', '):'No one assigned yet'}</p></section>}

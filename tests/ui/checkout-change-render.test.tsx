@@ -9,9 +9,11 @@ import type { CleanerJob } from '../../src/contracts';
 const future = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
 const job = { id: 'j', propertyId: 'p', propertyName: '3628 Trumbull', cityId: 'c', checkoutDate: future, startAt: `${future}T16:00:00Z`, endAt: `${future}T20:00:00Z`, timezone: 'America/Detroit', status: 'open', reviewRequired: false, version: 3, soloRateCents: 7500, sharedRateCents: 3750, activeCleanerCount: 1, myAssignmentId: null, myCompletedPayCents: null, capacity: 2, changes: [] } as unknown as CleanerJob;
 
-test('review reasons say what the guest did', () => {
+test('review reasons say what the guest did, including booking conflicts', () => {
   assert.equal(reviewMessage({ reviewReason: 'cancelled' }), 'Guest cancelled this booking.');
   assert.equal(reviewLabel({ reviewReason: 'extended' }), 'Stay extended');
+  assert.equal(reviewLabel({ reviewReason: 'conflict' }), 'Booking conflict');
+  assert.equal(reviewMessage({ reviewReason: 'conflict' }), 'Overlapping reservations conflict on this date.');
   assert.equal(reviewLabel({ reviewReason: null }), 'Needs review');
 });
 
@@ -33,9 +35,16 @@ test('the window runs from checkout to the next check-in, in half hours', () => 
   assert.equal(clockLabel('13:00'), '1:00 PM');
 });
 
-test('day dialog keeps cancelled cleanings out of the main list', () => {
-  const html = renderToStaticMarkup(<CleanerDayDialog date={future} jobs={[job, { ...job, id: 'k', propertyName: 'Old stay', status: 'cancelled' }]} onSelect={() => {}} onClose={() => {}} />);
+test('day dialog keeps cancelled cleanings out of the main list and marks moved extensions with an arrow', () => {
+  const nextDate = new Date(Date.parse(`${future}T12:00:00Z`) + 2 * 86400000).toISOString().slice(0, 10);
+  const html = renderToStaticMarkup(<CleanerDayDialog date={future} jobs={[
+    job,
+    { ...job, id: 'k', propertyName: 'Plain cancel', status: 'cancelled', movedToDate: null },
+    { ...job, id: 'm', propertyName: 'Extended stay', status: 'cancelled', movedToDate: nextDate },
+  ]} onSelect={() => {}} onClose={() => {}} />);
   assert.match(html, /1 cleanings/);
-  assert.match(html, /<details class="cleaner-day-cancelled"><summary><span>Cancelled · 1<\/span>/);
+  assert.match(html, /<details class="cleaner-day-cancelled"><summary><span>Cancelled · 2<\/span>/);
   assert.equal(html.split('id="day-job-').length - 1, 1);
+  assert.equal(html.split('→').length - 1, 1);
+  assert.match(html, /cleaner-day-moved/);
 });

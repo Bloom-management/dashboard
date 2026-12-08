@@ -11,9 +11,10 @@ const reviewCopy:Record<ReviewReason,string>={
  removed:'This booking was removed from the calendar.',
  extended:'Guest extended their stay.',
  shortened:'Guest checks out earlier.',
+ conflict:'Overlapping reservations conflict on this date.',
  changed:'Booking changed.',
 };
-const reviewLabels:Record<ReviewReason,string>={cancelled:'Guest cancelled',removed:'Booking removed',extended:'Stay extended',shortened:'Early checkout',changed:'Needs review'};
+const reviewLabels:Record<ReviewReason,string>={cancelled:'Guest cancelled',removed:'Booking removed',extended:'Stay extended',shortened:'Early checkout',conflict:'Booking conflict',changed:'Needs review'};
 /** Short calendar-pill label for a held cleaning. */
 export function reviewLabel(job:Pick<CleanerJob,'reviewReason'>){return reviewLabels[job.reviewReason??'changed'];}
 /** What put a held cleaning on hold, in plain words. */

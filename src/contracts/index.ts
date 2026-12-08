@@ -6,8 +6,11 @@ export type Provider = 'airbnb' | 'vrbo';
 export type LocalDate = string; // YYYY-MM-DD; validate at runtime
 export type Instant = string; // ISO8601 UTC; validate at runtime
 export type SessionUser = { id: string; role: Role; displayName: string; approvedCityId: string | null; bloomPoolStatus?: 'none' | 'pending' | 'approved' | 'rejected'; bloomNetworkEnabled?: boolean };
-export type ReviewReason = 'cancelled' | 'removed' | 'extended' | 'shortened' | 'changed';
-export type InlineChange = { id: string; type: 'changed' | 'removed' | 'conflict'; message: string; acknowledged: boolean };
+export type ReviewReason = 'cancelled' | 'removed' | 'extended' | 'shortened' | 'conflict' | 'changed';
+export type InlineChange = {
+  id: string; type: 'changed' | 'removed' | 'conflict'; message: string; acknowledged: boolean;
+  beforeStartDate?: LocalDate | null; beforeEndDate?: LocalDate | null; afterStartDate?: LocalDate | null; afterEndDate?: LocalDate | null;
+};
 export type CleanerJob = { houseId?:string|null;scopeRevision?:number;roomIdentifiers?:string[];propertyIds?:string[];
   id: string; propertyId: string; propertyName: string; cityId: string;
   checkoutDate: LocalDate; startAt: Instant; endAt: Instant; timezone: string;
@@ -16,6 +19,8 @@ export type CleanerJob = { houseId?:string|null;scopeRevision?:number;roomIdenti
   /** True once a cleaner has started this cleaning. */
   started?: boolean;
   status: 'open' | 'completed' | 'cancelled'; reviewRequired: boolean; version: number;
+  /** When a cancelled cleaning was replaced by a stay extension/date change, the new checkout date. */
+  movedToDate?: LocalDate | null;
   /** Why a held cleaning needs review; null when it does not. */
   reviewReason?: ReviewReason | null;
   /** A room visit switched to a cleaning of the shared spaces only. */
@@ -56,6 +61,7 @@ export type CalendarReviewEntry = {
   id: string; sourceId: string; provider: Provider; startDate: LocalDate; endDate: LocalDate;
   kind: 'reservation' | 'blocked' | 'unknown'; status: 'active' | 'removed';
   reviewRequired: boolean; missingReason: 'horizon_unknown' | null; manualReturn?: 'confirmed' | 'ambiguous' | null;
+  changes?: InlineChange[];
 };
 export type CalendarReviewPage = { items: CalendarReviewEntry[]; nextCursor: string | null };
 

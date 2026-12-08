@@ -14,7 +14,7 @@ const airbnb = readFileSync('tests/calendar/fixtures/airbnb.ics', 'utf8');
 const vrbo = readFileSync('tests/calendar/fixtures/vrbo.ics', 'utf8');
 const parse = (text = airbnb) => normalize(text, 'airbnb', 'America/Detroit');
 const empty = (): State => ({ events: [], jobs: [], notices: [] });
-const plan = (state = empty(), text = airbnb) => planReconciliation(state, 'source-a', parse(text), 'America/Detroit');
+const plan = (state = empty(), text = airbnb, today = '2026-10-01') => planReconciliation(state, 'source-a', parse(text), 'America/Detroit', today);
 const cancelled = airbnb.replace('SUMMARY:Reserved', 'SUMMARY:Reserved\nSTATUS:CANCELLED');
 const moved = airbnb.replace('20261101', '20261102');
 const noEvents = 'BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR';
@@ -27,48 +27,66 @@ test('repeated sync is a no-op; DTSTAMP changes are not booking changes', () => 
   assert.deepEqual(second.state, first.state); assert.deepEqual(second.effects, []);
   assert.deepEqual(plan(first.state, airbnb.replace('20260912T000000Z', '20260913T000000Z')).state, first.state);
 });
-test('confirmed stay extensions retain the turnover identity with history effects', () => {
+test('confirmed stay extensions void old-date cleaning with movedToDate and stand new-date cleaning', () => {
   const changed = plan(plan().state, moved);
-  assert.equal(changed.state.jobs.filter(j => j.status === 'open').length, 1);
-  assert.equal(changed.state.jobs.find(j => j.status === 'open')!.checkoutDate, '2026-11-02');
-  assert.equal(changed.state.jobs.length, 1); assert.equal(changed.state.jobs[0].id, plan().state.jobs[0].id); assert.equal(changed.state.notices[0].type, 'changed');
+  assert.equal(changed.state.jobs.length, 2);
+  const oldJob = changed.state.jobs.find(j => j.checkoutDate === '2026-11-01')!;
+  const newJob = changed.state.jobs.find(j => j.checkoutDate === '2026-11-02')!;
+  assert.equal(oldJob.status, 'cancelled'); assert.equal(oldJob.movedToDate, '2026-11-02');
+  assert.equal(newJob.status, 'open'); assert.equal(newJob.reviewRequired, false);
+  assert.equal(changed.state.notices[0].type, 'changed');
 });
 test('explicit cancellation cancels unclaimed job; repeated cancellation does nothing', () => {
   const changed = plan(plan().state, cancelled); assert.equal(changed.state.jobs[0].status, 'cancelled');
+  assert.equal(changed.state.jobs[0].movedToDate, null);
   assert.deepEqual(plan(changed.state, cancelled).effects, []);
 });
-test('disappearance preserves turnover on hold and visible tombstone because coverage is unknown', () => {
-  const changed = plan(plan().state, noEvents);
-  assert.equal(changed.state.events[0].removed, true); assert.equal(changed.state.events[0].missing, true);
-  assert.equal(changed.state.jobs[0].status, 'open'); assert.equal(changed.state.jobs[0].reviewRequired, true);
-  assert.deepEqual(plan(changed.state, noEvents).state, changed.state);
+test('missing future stay requires two consecutive absences to cancel; one glitch does not cancel; past stay never cancels', () => {
+  const once = plan(plan().state, noEvents, '2026-10-01');
+  assert.equal(once.state.events[0].removed, false); assert.equal(once.state.events[0].missingCount, 1);
+  assert.equal(once.state.jobs[0].status, 'open'); assert.equal(once.state.jobs[0].reviewRequired, false);
+  // Reappearing resets the absence counter without disturbing the job.
+  const recovered = plan(once.state, airbnb, '2026-10-01');
+  assert.equal(recovered.state.events[0].missingCount, 0); assert.equal(recovered.state.jobs[0].status, 'open');
+  // Two consecutive absences cancel the future job.
+  const twice = plan(once.state, noEvents, '2026-10-01');
+  assert.equal(twice.state.events[0].removed, true); assert.equal(twice.state.jobs[0].status, 'cancelled');
+  assert.equal(twice.state.jobs[0].movedToDate, null);
+  assert.deepEqual(plan(twice.state, noEvents, '2026-10-01').state, twice.state);
+  // Past stays falling off after checkout are never treated as cancelled.
+  const pastDrop = plan(plan(plan().state, noEvents, '2026-11-05').state, noEvents, '2026-11-05');
+  assert.equal(pastDrop.state.events[0].removed, false); assert.equal(pastDrop.state.jobs[0].status, 'open');
 });
-test('claimed cancellations and disappearance preserve schedule for review; no speculative replacement', () => {
-  for (const text of [cancelled, noEvents]) {
-    const state = plan().state; state.jobs[0].claimed = true;
-    const next = plan(state, text); assert.equal(next.state.jobs.length, 1);
-    assert.equal(next.state.jobs[0].checkoutDate, '2026-11-01'); assert.equal(next.state.jobs[0].claimed, true);
-    assert.equal(next.state.jobs[0].reviewRequired, true);
-  }
-});
-test('claimed guest extensions move the same unstarted job and keep assignments', () => {
-  const state = plan().state; state.jobs[0].claimed = true;
-  const next = plan(state, moved);
-  assert.equal(next.state.jobs.length, 1);assert.equal(next.state.jobs[0].id,state.jobs[0].id);
-  assert.equal(next.state.jobs[0].checkoutDate,'2026-11-02');assert.equal(next.state.jobs[0].claimed,true);
-  assert.equal(next.state.jobs[0].reviewRequired,false);assert.deepEqual(plan(next.state,moved).effects,[]);
+test('claimed cancellations void unstarted job into Cancelled; claimed extensions void old date with movedToDate and stand new date', () => {
+  const state1 = plan().state; state1.jobs[0].claimed = true;
+  const cancelledClaimed = plan(state1, cancelled);
+  assert.equal(cancelledClaimed.state.jobs[0].status, 'cancelled'); assert.equal(cancelledClaimed.state.jobs[0].claimed, false);
+  assert.equal(cancelledClaimed.state.jobs[0].movedToDate, null);
+  const state2 = plan().state; state2.jobs[0].claimed = true;
+  const extended = plan(state2, moved);
+  assert.equal(extended.state.jobs.length, 2);
+  const oldJob = extended.state.jobs.find(j => j.checkoutDate === '2026-11-01')!;
+  const newJob = extended.state.jobs.find(j => j.checkoutDate === '2026-11-02')!;
+  assert.equal(oldJob.status, 'cancelled'); assert.equal(oldJob.claimed, false); assert.equal(oldJob.movedToDate, '2026-11-02');
+  assert.equal(newJob.status, 'open'); assert.equal(newJob.reviewRequired, false);
+  assert.deepEqual(plan(extended.state, moved).effects, []);
 });
 test('started jobs remain on their original date for responsible review', () => {
   const state = plan().state;state.jobs[0].claimed=true;state.jobs[0].startedAt=state.jobs[0].startAt;
   const next=plan(state,moved);assert.equal(next.state.jobs[0].checkoutDate,state.jobs[0].checkoutDate);assert(next.state.jobs[0].reviewRequired);
 });
 test('completed rows immutable, including changed UID on same date', () => {
-  for (const text of [moved, cancelled, noEvents, airbnb.replace('synthetic-reservation@', 'new-uid@')]) {
+  for (const text of [moved, cancelled, airbnb.replace('synthetic-reservation@', 'new-uid@')]) {
     const state = plan().state; state.jobs[0].status = 'completed';
     const next = plan(state, text); assert.deepEqual(next.state.jobs, state.jobs);
     assert(next.effects.some(e => e.action === 'append_completed_warning'));
-    assert.deepEqual(plan(next.state, text).effects, []);
+    const settled = text.includes('new-uid@') ? plan(next.state, text).state : next.state;
+    assert.deepEqual(plan(settled, text).effects, []);
   }
+  const missingState = plan().state; missingState.jobs[0].status = 'completed';
+  const afterTwoMissing = plan(plan(missingState, noEvents, '2026-10-01').state, noEvents, '2026-10-01');
+  assert.deepEqual(afterTwoMissing.state.jobs, missingState.jobs);
+  assert(afterTwoMissing.effects.some(e => e.action === 'append_completed_warning'));
 });
 test('blocked and ambiguous events produce review blocks, no cleaning', () => {
   const snapshot = normalize(vrbo, 'vrbo', 'America/Detroit'); assert.equal(snapshot.events[0].kind, 'blocked');

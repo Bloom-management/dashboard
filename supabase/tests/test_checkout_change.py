@@ -55,6 +55,9 @@ class CheckoutChange(unittest.TestCase):
   self.assertTrue(scalar(f"select private.job_review_message('{job}');").startswith('Guest cancelled at Synthetic unit.'))
   sql(f"update public.calendar_changes set type='changed',after_start_date=current_date,after_end_date=current_date+5 where job_id='{job}';")
   self.assertEqual(scalar(f"select private.job_dto('{job}')->>'reviewReason';"),'extended')
+  sql(f"update public.calendar_changes set type='conflict',after_start_date=null,after_end_date=null where job_id='{job}';")
+  self.assertEqual(scalar(f"select private.job_dto('{job}')->>'reviewReason';"),'conflict')
+  self.assertTrue(scalar(f"select private.job_review_message('{job}');").startswith('Overlapping reservations at Synthetic unit.'))
   sql(f"update public.jobs set review_required=false where id='{job}';")
   self.assertEqual(sql(f"select private.job_dto('{job}')->'reviewReason';").stdout.strip(),'null')
 

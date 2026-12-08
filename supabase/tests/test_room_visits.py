@@ -134,8 +134,11 @@ class RoomVisits(unittest.TestCase):
   sync(self.aid,s1,[event(uid='room-1',end='2030-05-05')])
   self.assertEqual(scalar(f"select id from private.room_turnovers where property_id='{self.rooms[0]}';"),tid)
   self.assertEqual(scalar(f"select checkout_date from private.room_turnovers where id='{tid}';"),'2030-05-05')
+  # Missing once does not pause or cancel; missing twice cancels the room turnover.
   sync(self.aid,s1,[])
-  self.assertEqual(scalar(f"select review_required from jobs where id=(select job_id from private.room_turnovers where id='{tid}');"),'t')
+  self.assertEqual(scalar(f"select review_required from jobs where id=(select job_id from private.room_turnovers where id='{tid}');"),'f')
+  sync(self.aid,s1,[])
+  self.assertEqual(scalar(f"select state from private.room_turnovers where id='{tid}';"),'cancelled')
  def test_unchanged_source_reconciles_after_manual_conflict_is_resolved(self):
   from test_calendar_database import source,sync,event
   booking=scalar(f"insert into private.manual_bookings(property_id,check_in,checkout,checkin_time,checkout_time,timezone,created_by) values('{self.rooms[0]}','2030-05-01','2030-05-03','15:00','11:00','America/Detroit','{self.oid}') returning id;")

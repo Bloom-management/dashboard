@@ -104,19 +104,70 @@ class CalendarDatabaseTests(unittest.TestCase):
         self.assertEqual(data(finish(actor,begin(actor,sid),None,{'etag':'ignore-304'}))['status'],'not_modified')
         self.assertEqual(scalar(f"select etag from public.calendar_sources where id='{sid}';"),'original')
         self.assertEqual(scalar(f"select jsonb_agg(e) from public.calendar_events e where source_id='{sid}';"),events)
-    def test_missing_preserves_job_on_hold(self):
-        actor,prop,sid,_=source();sync(actor,sid,[event()]);sync(actor,sid,[])
-        self.assertEqual(scalar(f"select status||':'||review_required from public.jobs where property_id='{prop}';"),'open:true')
-        self.assertEqual(scalar(f"select missing_reason from public.calendar_events where source_id='{sid}';"),'horizon_unknown')
+    def test_missing_twice_cancels_future_and_ignores_past(self):
+        actor,prop,sid,_=source();sync(actor,sid,[event()])
+        # One missing sync does not pause or cancel (guards against single-sync glitches).
+        sync(actor,sid,[])
+        self.assertEqual(scalar(f"select status||':'||review_required from public.jobs where property_id='{prop}';"),'open:false')
+        self.assertEqual(scalar(f"select source_status||':'||missing_sync_count from public.calendar_events where source_id='{sid}';"),'active:1')
+        # Reappearing resets the absence counter.
+        sync(actor,sid,[event()])
+        self.assertEqual(scalar(f"select source_status||':'||missing_sync_count from public.calendar_events where source_id='{sid}';"),'active:0')
+        # Two consecutive absences cancel the future job into Cancelled with no moved_to_date arrow.
+        sync(actor,sid,[]);sync(actor,sid,[])
+        self.assertEqual(scalar(f"select status||':'||review_required||':'||coalesce(moved_to_date::text,'none') from public.jobs where property_id='{prop}';"),'cancelled:false:none')
+        self.assertEqual(scalar(f"select source_status||':'||event_status from public.calendar_events where source_id='{sid}';"),'removed:cancelled')
         notices=scalar(f"select count(*) from public.calendar_changes c join public.calendar_events e on e.id=c.event_id where e.source_id='{sid}';")
         sync(actor,sid,[])
         self.assertEqual(scalar(f"select count(*) from public.calendar_changes c join public.calendar_events e on e.id=c.event_id where e.source_id='{sid}';"),notices)
-    def test_changed_claimed_job_has_no_replacement(self):
+        # Past stays naturally falling off after checkout are never treated as cancelled.
+        _,p2,s2,_=source(actor);sync(actor,s2,[event(uid='past-stay',start='2025-01-01',end='2025-01-03')])
+        sync(actor,s2,[]);sync(actor,s2,[])
+        self.assertEqual(scalar(f"select status||':'||review_required from public.jobs where property_id='{p2}';"),'open:false')
+        self.assertEqual(scalar(f"select source_status||':'||missing_sync_count from public.calendar_events where source_id='{s2}';"),'active:0')
+    def test_extension_voids_old_date_with_marker_and_stands_new_date(self):
         actor,prop,sid,_=source();sync(actor,sid,[event()]);job=scalar(f"select id from public.jobs where property_id='{prop}';")
-        cleaner,_=make_user();self.assertEqual(action(cleaner,job,'claim').returncode,0)
+        cleaner,cid=make_user();self.assertEqual(action(cleaner,job,'claim').returncode,0)
         sync(actor,sid,[event(end='2030-05-05')]);sync(actor,sid,[event(end='2030-05-05')])
-        self.assertEqual(scalar(f"select count(*) from public.jobs where property_id='{prop}';"),'1')
-        self.assertEqual(scalar(f"select checkout_date||':'||review_required from public.jobs where id='{job}';"),'2030-05-05:false')
+        self.assertEqual(scalar(f"select count(*) from public.jobs where property_id='{prop}';"),'2')
+        self.assertEqual(scalar(f"select status||':'||review_required||':'||moved_to_date::text from public.jobs where id='{job}';"),'cancelled:false:2030-05-05')
+        self.assertEqual(scalar(f"select end_reason from public.assignments where job_id='{job}' and cleaner_id='{cid}';"),'cancelled')
+        self.assertEqual(scalar(f"select count(*) from private.notification_events where job_id='{job}' and user_id='{cid}' and kind='cancelled';"),'1')
+        self.assertEqual(scalar(f"select status||':'||review_required from public.jobs where property_id='{prop}' and checkout_date='2030-05-05';"),'open:false')
+        dto=json.loads(scalar(f"select private.job_dto('{job}');"))
+        self.assertEqual(dto['movedToDate'],'2030-05-05')
+        self.assertTrue(any('May 3 → May 5' in c['message'] and c['beforeEndDate']=='2030-05-03' and c['afterEndDate']=='2030-05-05' for c in dto['changes']))
+    def test_blocked_and_unknown_never_pause_reservations_and_resolutions_stay_sticky(self):
+        admin,aid=make_user('admin');actor,prop,s_airbnb,_=source(actor=aid,provider='airbnb');_,_,s_vrbo,_=source(actor=aid,provider='vrbo')
+        sync(actor,s_airbnb,[event(uid='stay-1',start='2030-06-01',end='2030-06-05'),event(uid='stay-2',start='2030-06-10',end='2030-06-14')])
+        # Vrbo Blocked and Airbnb Not available overlapping reservations must never pause cleanings.
+        sync(actor,s_vrbo,[event(uid='vrbo-long-block',start='2030-05-30',end='2030-06-20',kind='blocked',evidence='observed-block',reviewRequired=True)])
+        sync(actor,s_airbnb,[event(uid='stay-1',start='2030-06-01',end='2030-06-05'),event(uid='stay-2',start='2030-06-10',end='2030-06-14'),event(uid='airbnb-unavail',start='2030-06-01',end='2030-06-15',kind='unknown',evidence='unverified',reviewRequired=True)])
+        self.assertEqual(scalar(f"select count(*) from public.jobs where property_id='{prop}' and review_required;"),'0')
+        # Even when the Vrbo block shifts dates repeatedly, reservations remain unpaused.
+        sync(actor,s_vrbo,[event(uid='vrbo-long-block',start='2030-05-29',end='2030-06-21',kind='blocked',evidence='observed-block',reviewRequired=True)])
+        self.assertEqual(scalar(f"select count(*) from public.jobs where property_id='{prop}' and review_required;"),'0')
+        # Two confirmed overlapping reservations pause and report conflict review reason; human keep stays sticky when sibling changes.
+        sync(actor,s_airbnb,[event(uid='stay-1',start='2030-06-01',end='2030-06-05'),event(uid='stay-overlap',start='2030-06-03',end='2030-06-07'),event(uid='stay-2',start='2030-06-10',end='2030-06-14')])
+        j1=scalar(f"select id from public.jobs where property_id='{prop}' and checkout_date='2030-06-05';")
+        j_ov=scalar(f"select id from public.jobs where property_id='{prop}' and checkout_date='2030-06-07';")
+        j2=scalar(f"select id from public.jobs where property_id='{prop}' and checkout_date='2030-06-14';")
+        self.assertEqual(scalar(f"select review_required from public.jobs where id='{j_ov}';"),'t')
+        self.assertEqual(scalar(f"select private.job_dto('{j_ov}')->>'reviewReason';"),'conflict')
+        self.assertIn('Overlapping reservations',scalar(f"select private.job_review_message('{j_ov}');"))
+        # Unrelated sibling stay-2 and unchanged stay-1 were not cascaded into a pause.
+        self.assertEqual(scalar(f"select review_required from public.jobs where id='{j2}';"),'f')
+        self.assertEqual(scalar(f"select review_required from public.jobs where id='{j1}';"),'f')
+        # Resolve j_ov with keep, then change stay-2: j_ov stays unpaused.
+        v=scalar(f"select version from public.jobs where id='{j_ov}';")
+        self.assertEqual(action(admin,j_ov,'keep',extra=f",{v},'{{\"reason\":\"Verified overlap\"}}'").returncode,0)
+        self.assertIsNotNone(scalar(f"select review_resolved_at from public.jobs where id='{j_ov}';"))
+        sync(actor,s_airbnb,[event(uid='stay-1',start='2030-06-01',end='2030-06-06'),event(uid='stay-overlap',start='2030-06-03',end='2030-06-07'),event(uid='stay-2',start='2030-06-10',end='2030-06-14')])
+        self.assertEqual(scalar(f"select review_required from public.jobs where id='{j_ov}';"),'f')
+        # Admin calendar events RPC returns date-rich change records.
+        admin_events=json.loads(scalar(f"select bloom_admin_property_calendar_events('{prop}',null);",admin))
+        stay1=next(item for item in admin_events['items'] if item['startDate']=='2030-06-01' and item['endDate']=='2030-06-06')
+        self.assertTrue(any('Jun 5 → Jun 6' in c['message'] for c in stay1['changes']))
     def test_two_feeds_same_turnover_and_append_only_links(self):
         actor,prop,s1,_=source();_,_,s2,_=source(actor,prop)
         leases=[begin(actor,s1),begin(actor,s2)]
@@ -154,7 +205,9 @@ class CalendarDatabaseTests(unittest.TestCase):
             f=pool.submit(finish,actor,lease,snapshot([event(status='cancelled')]),None,False)
             c=pool.submit(action,cleaner,job,'claim');fr,cr=f.result(),c.result()
         self.assertEqual(fr.returncode,0,fr.stderr)
-        if cr.returncode==0:self.assertEqual(scalar(f"select status||':'||review_required from public.jobs where id='{job}';"),'open:true')
+        if cr.returncode==0:
+            self.assertEqual(scalar(f"select status||':'||review_required from public.jobs where id='{job}';"),'cancelled:false')
+            self.assertEqual(scalar(f"select end_reason from public.assignments where job_id='{job}' and cleaner_id='{cid}';"),'cancelled')
         else:self.assertIn('INVALID_STATE',cr.stderr);self.assertEqual(scalar(f"select status from public.jobs where id='{job}';"),'cancelled')
         actor,prop,sid,_=source();old=event(start='2025-02-01',end='2025-02-02');sync(actor,sid,[old]);job=scalar(f"select id from public.jobs where property_id='{prop}';")
         sql(f"insert into public.assignments(job_id,cleaner_id,slot) values('{job}','{cid}',1);")
@@ -177,9 +230,9 @@ class CalendarDatabaseTests(unittest.TestCase):
             f=pool.submit(finish,actor,lease,snapshot([event(end='2030-05-05')]),None,False)
             a=pool.submit(action,admin,job,'reschedule',None,",1,'"+payload+"'");fr,ar=f.result(),a.result()
         self.assertEqual(fr.returncode,0,fr.stderr)
-        if ar.returncode:self.assertIn('CONFLICT',ar.stderr)
+        if ar.returncode:self.assertTrue('CONFLICT' in ar.stderr or 'INVALID_STATE' in ar.stderr,ar.stderr)
         self.assertNotIn('deadlock',ar.stderr+fr.stderr)
-        self.assertEqual(scalar(f"select count(*) from public.jobs where property_id='{prop}';"),'1')
+        self.assertEqual(scalar(f"select count(*) from public.jobs where property_id='{prop}' and status='open';"),'1')
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             a=pool.submit(rpc,'bloom_calendar_add_source',dict(p_actor=actor,p_input={**body,'urlDigest':rotated_digest},p_key='rotate-race'),False)
             b=pool.submit(rpc,'bloom_calendar_begin_sync',dict(p_actor=actor,p_source=sid,p_key='begin-race'),False)

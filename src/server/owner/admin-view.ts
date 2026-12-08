@@ -42,7 +42,7 @@ async function calendarEvents(propertyId:string) {
 }
 export async function adminOwnerCalendar(from:string,to:string):Promise<OwnerCalendarBlock[]> {
  const properties=await allProperties(null);const blocks:OwnerCalendarBlock[]=[];
- for(const p of properties)for(const e of await calendarEvents(p.id))if(e.startDate<=to&&e.endDate>=from)blocks.push({id:e.id,propertyId:p.id,propertyName:p.name,timezone:p.timezone,startDate:e.startDate,endDate:e.endDate,providers:[e.provider],kind:e.kind,removed:e.status==='removed',changes:e.reviewRequired?[{id:e.id,type:'conflict',message:'Calendar details need review.',acknowledged:false}]:[]});
+ for(const p of properties)for(const e of await calendarEvents(p.id))if(e.startDate<=to&&e.endDate>=from)blocks.push({id:e.id,propertyId:p.id,propertyName:p.name,timezone:p.timezone,startDate:e.startDate,endDate:e.endDate,providers:[e.provider],kind:e.kind,removed:e.status==='removed',changes:e.changes?.length?e.changes:e.reviewRequired?[{id:e.id,type:'conflict',message:'Calendar details need review.',acknowledged:false}]:[]});
  blocks.push(...await userRpc<OwnerCalendarBlock[]>('bloom_manual_calendar',{p_from:from,p_to:to}));
  return blocks;
 }

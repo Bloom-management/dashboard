@@ -194,6 +194,7 @@ body:has(.bloom-cleaner), body:has(.bloom-owner) { margin: 0; padding: 0; }
 .bloom-owner .owner-month-event.blocked { background:var(--gray-fill); color:var(--ink-2); }
 .bloom-owner .owner-month-event.unknown,.bloom-owner .owner-month-event.conflict { background:var(--cream-2); color:var(--ink-2); border:1px dashed var(--bloom); }
 .bloom-owner .owner-month-event.removed { text-decoration:line-through; opacity:.7; }
+.bloom-owner .owner-month-badge { flex-shrink:0; font-size:9px; font-weight:700; line-height:1.2; padding:1px 5px; border-radius:var(--r-full); background:rgba(0,0,0,.22); text-decoration:none; }
 .bloom-owner .owner-month-event:focus-visible { outline:2px solid var(--bloom-deep); outline-offset:1px; }
 @media(max-width:700px) { .bloom-owner .owner-month-event { padding:3px; font-size:10px; border-radius:8px; } }
 
@@ -1077,5 +1078,6 @@ dialog.bloom-job-frame.bloom-job-frame > [data-bloom-dialog-scroll] { flex:1 1 a
 .cleaner-day-cancelled li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border:1px solid #efebe1; border-radius:14px; background:#fbfaf7; }
 .cleaner-day-cancelled li > span { display:grid; gap:2px; min-width:0; }
 .cleaner-day-cancelled strong { color:#2d2a1f; text-decoration:line-through; text-decoration-color:#b8b2a6; }
+.cleaner-day-moved { font-size:13px; font-weight:600; color:#4b4638; }
 .cleaner-day-cancelled .cleaner-day-link { flex-shrink:0; min-height:40px; padding:8px 14px; border:1px solid #c9c3b8; border-radius:12px; background:#fff; }
 @media (prefers-reduced-motion: reduce) { .cleaner-day-cancelled summary svg { transition:none; } }
