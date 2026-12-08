@@ -976,6 +976,16 @@ dialog.bloom-job-frame.bloom-job-frame > [data-bloom-dialog-scroll] { flex:1 1 a
    top-layer dialogs and their backdrop off-center. Clip (not hidden) keeps sticky headers working. */
 @media(max-width:760px) { html, body { overflow-x:clip; } }
 .admin-create-property .property-create-step { margin:0; color:#6f6c63; font-size:14px; }
+/* Add listing step 1: map lookup and Next share one row on desktop, Next on the far right. */
+.admin-create-property .admin-create-address-actions { display:flex; flex-direction:column; gap:14px; min-width:0; }
+.admin-create-property .admin-create-address-actions > fieldset { display:grid; gap:14px; border:0; padding:0; margin:0; min-width:0; }
+.admin-create-property .admin-create-address-actions > fieldset:empty { display:none; }
+.admin-create-property .admin-create-address-actions > .bloom-actions { margin-top:0; }
+@media(min-width:701px) {
+  .admin-create-property .admin-create-address-actions { flex-direction:row; align-items:flex-end; justify-content:space-between; }
+  .admin-create-property .admin-create-address-actions > fieldset { flex:1 1 auto; }
+  .admin-create-property .admin-create-address-actions > .bloom-actions { flex:0 0 auto; margin-left:auto; }
+}
 
 /* Map pin picker and owner pin confirmation: even vertical rhythm on phones and desktop. */
 .bloom-pin-picker,.bloom-pin-suggestion{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}
@@ -992,11 +1002,27 @@ dialog.bloom-job-frame.bloom-job-frame > [data-bloom-dialog-scroll] { flex:1 1 a
 /* Non-label field wrappers (a dropdown with its own dialog must not sit inside a <label>). */
 .bloom-form .admin-invite-field > span { font-size:13px; font-weight:600; }
 
-/* Admin on phones: owner-style four-tab floating pill (icon over label). */
+/* Owner + Admin on phones: identical sticky flex topbar on every tab (fixes avatar shift on Listings/Payouts/etc.) and identical four-tab floating pill. */
 @media (max-width: 600px) {
-  .admin-hub .phone-view-nav { width:min(calc(100vw - 32px), 440px); }
-  .admin-hub .phone-view-nav .vt-btn { flex:1 1 0; min-width:0; flex-direction:column; justify-content:center; gap:2px; min-height:52px; padding:6px 2px; font-size:12px; white-space:nowrap; overflow:hidden; }
-  .admin-hub .phone-view-nav .vt-btn span { display:inline; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  :is(.bloom-owner.app, .bloom-cleaner.admin-hub) .topbar.bloom-compact-header {
+    position:sticky; top:0; z-index:30;
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    gap:10px; padding:12px; background:#f5f2ec;
+  }
+  :is(.bloom-owner.app, .bloom-cleaner.admin-hub) .topbar.bloom-compact-header > .brand { order:0; }
+  :is(.bloom-owner.app, .bloom-cleaner.admin-hub) .topbar.bloom-compact-header > .topbar-right {
+    order:1; display:flex; align-items:center; justify-content:flex-end;
+    gap:10px; width:auto; margin-left:auto;
+  }
+  :is(.bloom-owner.app, .bloom-cleaner.admin-hub) .topbar.bloom-compact-header > .topbar-right > :not(dialog) { flex:0 0 auto; width:auto; margin:0; }
+  .bloom-cleaner.admin-hub .bloom-admin-header .bloom-hub-selector { width:auto; max-width:none; }
+  .bloom-cleaner.admin-hub .bloom-admin-header .bloom-hub-trigger { width:auto; min-height:44px; padding:10px 12px; gap:8px; font-size:13px; }
+  .bloom-cleaner.admin-hub .bloom-admin-header .admin-inbox-trigger { width:32px; min-width:32px; padding:0; }
+  .bloom-cleaner.admin-hub .bloom-admin-header .admin-inbox-trigger span { top:-3px; right:-5px; font-size:11px; }
+  .bloom-cleaner.admin-hub .phone-view-nav { width:min(calc(100vw - 32px), 440px); }
+  .bloom-cleaner.admin-hub .phone-view-nav > * { display:flex; width:100%; gap:2px; padding:4px; box-sizing:border-box; box-shadow:0 10px 30px #302f262e, 0 2px 6px #302f2614; }
+  .bloom-cleaner.admin-hub .phone-view-nav .vt-btn { flex:1 1 0; min-width:0; flex-direction:column; justify-content:center; gap:2px; min-height:52px; padding:6px 2px; font-size:12px; white-space:nowrap; overflow:hidden; }
+  .bloom-cleaner.admin-hub .phone-view-nav .vt-btn span { display:inline; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 }
 
 /* iOS Safari zooms into any text field under 16px when it is focused and can leave the page

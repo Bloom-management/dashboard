@@ -1,12 +1,25 @@
-export const paymentMethods = ['Zelle','Cash App','Venmo','PayPal','Cash','Bank transfer','Other'] as const;
+export const paymentMethods = ['ACH','Zelle','Cash App','Venmo','PayPal','Cash','Bank transfer','Other'] as const;
 export type PaymentMethod = typeof paymentMethods[number];
-export type PayoutPerson = { id:string; name:string; preferredMethod:PaymentMethod|null; totalDueCents:number; reviewCount:number };
-export type PayoutSummary = { people:PayoutPerson[]; totalOutstandingCents:number; reviewCount:number; unassignedReviewCount:number };
+export type PaymentRail = 'manual' | 'ach';
+export type SettlementStatus = 'pending' | 'processing' | 'settled' | 'failed' | 'returned';
+export type PayoutAccountStatus = 'not_connected' | 'onboarding' | 'verified' | 'restricted';
+export type PayoutAccountSummary = { status:PayoutAccountStatus; payoutsEnabled:boolean; bankName:string|null; bankLast4:string|null };
+export type BillingMethodStatus = 'not_connected' | 'pending' | 'active' | 'revoked';
+export type OwnerBillingMethodSummary = { status:BillingMethodStatus; autopayEnabled:boolean; bankName:string|null; bankLast4:string|null };
+
+export type PayoutPerson = { id:string; name:string; preferredMethod:PaymentMethod|null; totalDueCents:number; paidToDateCents?:number; reviewCount:number; payoutAccount?:PayoutAccountSummary };
+export type PayoutSummary = { people:PayoutPerson[]; totalOutstandingCents:number; paidToDateCents?:number; reviewCount:number; unassignedReviewCount:number; achEnabled?:boolean };
 export type PayoutAdjustment = { id:string; amountCents:number; reason:string; enteredBy:string; createdAt:string };
 export type PayoutCleaning = { id:string; jobId:string; propertyName:string; cleaningDate:string; participation:'solo'|'shared'; originalEarningsCents:number|null; adjustmentCents:number; paidCents:number; remainingCents:number|null; status:'unpaid'|'partial'|'paid'|'review'; reviewReason:string|null; comments:string|null; adjustments:PayoutAdjustment[] };
-export type PayoutPayment = { id:string; amountCents:number; method:PaymentMethod; paymentDate:string; note:string|null; enteredBy:string; createdAt:string; allocations:{cleaningId:string; amountCents:number; propertyName:string; cleaningDate:string}[]; voidedAt:string|null; voidedBy:string|null; voidReason:string|null };
+export type PayoutPayment = { id:string; amountCents:number; method:PaymentMethod; rail?:PaymentRail; settlementStatus?:SettlementStatus; estimatedArrivalDate?:string|null; failureMessage?:string|null; paymentDate:string; note:string|null; enteredBy:string; createdAt:string; allocations:{cleaningId:string; amountCents:number; propertyName:string; cleaningDate:string}[]; voidedAt:string|null; voidedBy:string|null; voidReason:string|null };
 export type PayoutDetail = PayoutPerson & { cleanings:PayoutCleaning[]; payments:PayoutPayment[] };
 export type RecordPaymentInput = { amountCents:number; method:PaymentMethod; paymentDate:string; note?:string; allocations:{cleaningId:string;amountCents:number}[] };
 
 export type PayerPayouts = {payerId:string|null;payerName:string;payerType:'bloom'|'owner';detail:PayoutDetail};
-export type CleanerPayouts = PayoutDetail & { nextPayoutAt:string; payoutTimezone:string; payers?:PayerPayouts[] };
+export type CleanerPayouts = PayoutDetail & { nextPayoutAt:string; payoutTimezone:string; payers?:PayerPayouts[]; achEnabled?:boolean };
+
+export type OwnerBillingCharge = { id:string; kind:'cleaning'|'cohosting'|'adjustment'; description:string; serviceDate:string; propertyName:string|null; amountCents:number; paidCents:number; remainingCents:number; status:'unpaid'|'partial'|'paid'; createdAt:string };
+export type OwnerBillingPayment = { id:string; amountCents:number; method:PaymentMethod; rail:PaymentRail; settlementStatus:SettlementStatus; paymentDate:string; estimatedArrivalDate:string|null; note:string|null; failureMessage:string|null; voidedAt:string|null; voidReason:string|null; createdAt:string };
+export type OwnerBillingAccount = { id:string; name:string; balanceDueCents:number; paidToDateCents:number; billingMethod:OwnerBillingMethodSummary };
+export type AdminOwnerBillingSummary = { achEnabled:boolean; totalOutstandingCents:number; collectedToDateCents:number; owners:OwnerBillingAccount[] };
+export type OwnerBillingDetail = { achEnabled:boolean; ownerId:string; balanceDueCents:number; paidToDateCents:number; billingMethod:OwnerBillingMethodSummary; charges:OwnerBillingCharge[]; payments:OwnerBillingPayment[] };

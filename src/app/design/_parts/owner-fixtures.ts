@@ -48,21 +48,45 @@ const performance = (propertyId?: string): OwnerPerformance => {
 };
 
 const payoutPeople = [
-  { id: 'p-alexis', name: 'Alexis Thomas', preferredMethod: 'zelle' as const, totalDueCents: 15000, reviewCount: 0 },
-  { id: 'p-sam', name: 'Sam Patel', preferredMethod: 'venmo' as const, totalDueCents: 7500, reviewCount: 1 },
-  { id: 'p-priya', name: 'Priya Shah', preferredMethod: null, totalDueCents: 0, reviewCount: 0 },
+  { id: 'p-alexis', name: 'Alexis Thomas', preferredMethod: 'Zelle' as const, totalDueCents: 15000, paidToDateCents: 42000, reviewCount: 0, payoutAccount: { status: 'verified' as const, payoutsEnabled: true, bankName: 'Chase', bankLast4: '4821' } },
+  { id: 'p-sam', name: 'Sam Patel', preferredMethod: 'Venmo' as const, totalDueCents: 7500, paidToDateCents: 21500, reviewCount: 1, payoutAccount: { status: 'onboarding' as const, payoutsEnabled: false, bankName: null, bankLast4: null } },
+  { id: 'p-priya', name: 'Priya Shah', preferredMethod: null, totalDueCents: 0, paidToDateCents: 18000, reviewCount: 0, payoutAccount: { status: 'not_connected' as const, payoutsEnabled: false, bankName: null, bankLast4: null } },
 ];
-const payouts: PayoutSummary = { people: payoutPeople as never, totalOutstandingCents: 22500, reviewCount: 1, unassignedReviewCount: 0 };
+const payouts: PayoutSummary = { people: payoutPeople, totalOutstandingCents: 22500, paidToDateCents: 81500, reviewCount: 1, unassignedReviewCount: 0, achEnabled: false };
 const payoutDetail = (id: string): PayoutDetail => {
   const person = payoutPeople.find(item => item.id === id) ?? payoutPeople[0];
-  return { ...person, preferredMethod: person.preferredMethod as never,
+  return { ...person,
     cleanings: [
       { id: `${id}-1`, jobId: 'c1', propertyName: trumbull.name, cleaningDate: day(-6), participation: 'solo', originalEarningsCents: 7500, adjustmentCents: 0, paidCents: 0, remainingCents: 7500, status: 'unpaid', reviewReason: null, comments: null, adjustments: [] },
       { id: `${id}-2`, jobId: 'c4', propertyName: canfield.name, cleaningDate: day(-4), participation: 'shared', originalEarningsCents: 3750, adjustmentCents: 500, paidCents: 2000, remainingCents: 2250, status: 'partial', reviewReason: null, comments: 'Extra laundry load.', adjustments: [{ id: 'adj1', amountCents: 500, reason: 'Extra laundry', enteredBy: 'Jordan Lee', createdAt: ago(60) }] },
       { id: `${id}-3`, jobId: 'c8', propertyName: roomA.name, cleaningDate: day(-12), participation: 'solo', originalEarningsCents: 4000, adjustmentCents: 0, paidCents: 4000, remainingCents: 0, status: 'paid', reviewReason: null, comments: null, adjustments: [] },
     ],
-    payments: [{ id: 'pay1', amountCents: 6000, method: 'zelle' as never, paymentDate: day(-3), note: null, enteredBy: 'Jordan Lee', createdAt: ago(72), allocations: [{ cleaningId: `${id}-3`, amountCents: 4000, propertyName: roomA.name, cleaningDate: day(-12) }, { cleaningId: `${id}-2`, amountCents: 2000, propertyName: canfield.name, cleaningDate: day(-4) }], voidedAt: null, voidedBy: null, voidReason: null }],
+    payments: [{ id: 'pay1', amountCents: 6000, method: 'Zelle', rail: 'manual', settlementStatus: 'settled', estimatedArrivalDate: null, failureMessage: null, paymentDate: day(-3), note: null, enteredBy: 'Jordan Lee', createdAt: ago(72), allocations: [{ cleaningId: `${id}-3`, amountCents: 4000, propertyName: roomA.name, cleaningDate: day(-12) }, { cleaningId: `${id}-2`, amountCents: 2000, propertyName: canfield.name, cleaningDate: day(-4) }], voidedAt: null, voidedBy: null, voidReason: null }],
   };
+};
+const ownerBilling = {
+  achEnabled: false,
+  ownerId: 'design-owner',
+  balanceDueCents: 18500,
+  paidToDateCents: 54000,
+  billingMethod: { status: 'not_connected' as const, autopayEnabled: false, bankName: null, bankLast4: null },
+  charges: [
+    { id: 'ch-1', kind: 'cleaning' as const, description: 'Turnover cleaning · 3628 Trumbull', serviceDate: day(-4), propertyName: trumbull.name, amountCents: 9500, paidCents: 0, remainingCents: 9500, status: 'unpaid' as const, createdAt: ago(90) },
+    { id: 'ch-2', kind: 'cleaning' as const, description: 'Turnover cleaning · 512 West Canfield', serviceDate: day(-2), propertyName: canfield.name, amountCents: 9000, paidCents: 0, remainingCents: 9000, status: 'unpaid' as const, createdAt: ago(40) },
+    { id: 'ch-3', kind: 'cohosting' as const, description: 'Monthly co-hosting service fee', serviceDate: day(-15), propertyName: trumbull.name, amountCents: 54000, paidCents: 54000, remainingCents: 0, status: 'paid' as const, createdAt: ago(360) },
+  ],
+  payments: [
+    { id: 'obp-1', amountCents: 54000, method: 'Bank transfer' as const, rail: 'manual' as const, settlementStatus: 'settled' as const, paymentDate: day(-14), estimatedArrivalDate: null, note: 'Monthly invoice settled', failureMessage: null, voidedAt: null, voidReason: null, createdAt: ago(330) },
+  ],
+};
+const adminBilling = {
+  achEnabled: false,
+  totalOutstandingCents: 31500,
+  collectedToDateCents: 128000,
+  owners: [
+    { id: 'design-owner', name: 'Jordan Lee', balanceDueCents: 18500, paidToDateCents: 54000, billingMethod: { status: 'active' as const, autopayEnabled: true, bankName: 'Chase', bankLast4: '9104' } },
+    { id: 'design-owner-2', name: 'Casey Morgan', balanceDueCents: 13000, paidToDateCents: 74000, billingMethod: { status: 'not_connected' as const, autopayEnabled: false, bankName: null, bankLast4: null } },
+  ],
 };
 
 const drafts = [
@@ -129,9 +153,11 @@ export function ownerRoute(p: string, url: URL): unknown {
   if (p === '/calendar/add/cleanings') return ownerCleanings.map(item => ({ ...item, job: ownerJob(item) }));
   if (p === '/jobs/pins') return ownerCleanings.filter(item => item.date === url.searchParams.get('date') && item.status !== 'cancelled').map((item, index) => ({ jobId: item.id, latitude: 42.33 + index * 0.012, longitude: -83.06 - index * 0.01 }));
   if (p === '/owner/performance') return performance(url.searchParams.get('propertyId') ?? undefined);
-  if (p === '/owner/payouts') return payouts;
-  const payout = p.match(/^\/owner\/payouts\/([^/]+)$/)?.[1];
+  if (p === '/owner/payouts' || p === '/admin/payouts') return payouts;
+  const payout = p.match(/^\/(?:owner|admin)\/payouts\/([^/]+)$/)?.[1];
   if (payout) return payoutDetail(payout);
+  if (p === '/owner/billing') return ownerBilling;
+  if (p === '/admin/billing') return adminBilling;
   if (p === '/listing-drafts') return drafts;
   if (p === '/activity') return { items: [], total: 0 };
   if (p === '/property-invitations' || p === '/admin/invitations') return [];

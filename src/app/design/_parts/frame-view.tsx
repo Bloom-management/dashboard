@@ -70,6 +70,8 @@ export function FrameView({ view, jobId, step = 0, type = 'entire_home' }: { vie
   if (view.includes('booking-')) enableBookingFixtures();
   // Admin calendar on the booking scenarios: held cleanings say why, cancelled ones sit under "Cancelled".
   if (view === 'screen:booking-admin') return <Suspense><AdminHub integration={bookingIntegration} /><OpenCalendarDay /></Suspense>;
+  if (view === 'screen:admin-payouts') { enableBookingFixtures(); return <Suspense><AdminHub integration={bookingIntegration} /></Suspense>; }
+  if (view === 'screen:cleaner-payouts') return <Suspense><CleanerHub integration={designIntegration} /></Suspense>;
   if (view === 'booking-job') return <BookingJob jobId={jobId ?? 'bc-late'} />;
   // The assigned cleaner's side of a room visit switched to a common-space cleaning.
   if (view === 'booking-cleaner') return <BookingJob jobId={jobId ?? 'bc-general'} cleaner />;

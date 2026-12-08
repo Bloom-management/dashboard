@@ -36,7 +36,7 @@ const proposed: [string, string, string][] = [
   ['--success-ink', '#2F6A40', '#8FD19E'], ['--yellow-line', '#E0B020', '#E0B020'], ['--orange-line', '#E8742A', '#F08A45'], ['--danger-ink', '#B3263E', '#F59AAA'],
 ];
 
-const sections = ['Booking changes', 'Palette', 'Profile card', 'Brand & icons', 'Buttons', 'Form controls', 'Calendar', 'Status', 'Check-in', 'Claim cards', 'Claim dialog', 'Cleaning journey', 'Cleaner screen', 'Add listing · entire', 'Add listing · shared', 'Add listing · admin', 'Notifications', 'Owner screens', 'Owner listings', 'Owner drafts', 'Admin screens', 'Live screens'];
+const sections = ['Latest UI review', 'Booking changes', 'Palette', 'Profile card', 'Brand & icons', 'Buttons', 'Form controls', 'Calendar', 'Status', 'Check-in', 'Claim cards', 'Claim dialog', 'Cleaning journey', 'Cleaner screen', 'Add listing · entire', 'Add listing · shared', 'Add listing · admin', 'Notifications', 'Owner screens', 'Owner listings', 'Owner drafts', 'Admin screens', 'Live screens'];
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z]+/g, '-');
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -170,6 +170,16 @@ export function DesignGallery() {
       <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 14, alignItems: 'center' }}><SessionBar /><ThemeToggle theme={theme} onChange={value => setAppearance(value)} /></span>
     </nav>
     <main style={{ padding: '0 32px 120px', maxWidth: 1480, margin: '0 auto' }}>
+
+      <Section title="Latest UI review">
+        <div style={{ display: 'grid', gap: 40 }}>
+          <PhoneAndDesktop src={ownerFrame('view=calendar')} label="Owner Calendar · Cleaner/Admin-style cleaning pills" height={900} />
+          <PhoneAndDesktop src={ownerFrame('view=listings')} label="Owner Listings · top-right avatar alignment fixed" height={900} />
+          <PhoneAndDesktop src={ownerFrame('view=payouts')} label="Owner Payouts · Private cleaners + Bloom billing (ACH-ready)" height={900} />
+          <PhoneAndDesktop src="/design/frame?screen=admin-payouts&view=payouts" label="Admin Payouts · Cleaner payouts + Owner billing (ACH-ready)" height={900} />
+          <PhoneAndDesktop src="/design/frame?screen=cleaner-payouts&view=payouts" label="Cleaner Payouts · Direct deposit (ACH) & 6-month chart" height={900} />
+        </div>
+      </Section>
 
       <Section title="Booking changes">
         <div style={{ display: 'grid', gap: 40 }}>

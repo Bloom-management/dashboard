@@ -6,10 +6,11 @@ import type { OwnerCalendarBlock } from '../../contracts';
 import { BookingCalendar, calendarDate, calendarValue } from '../ui/calendar';
 import { ownerPropertyColor } from './owner-colors';
 import {CleaningReport} from './cleaning-report';
-import { Modal } from './primitives';
+import { Icon, Modal } from './primitives';
 import { formatDate } from './dates';
 import {CleanerDayDialog} from './cleaner-day-dialog';
 import {OwnerJob} from './owner-job';
+import {reviewLabel} from './checkout-change';
 import type {CleanerJob} from '../../contracts';
 
 /** The shared job record the server sends with each owner cleaning; a bare stand-in for older responses. */
@@ -55,22 +56,28 @@ export function OwnerMonth({calendarType='bookings',month,blocks:allBlocks,onSel
  // The day dialog lists the day's cleanings (cancelled ones in its collapsed section); the job dialog follows reloads by id.
  const dayJobs=useMemo(()=>selectedDay?allCleanings.filter(job=>job.date===selectedDay).map(jobOf):[],[allCleanings,selectedDay]);
  const selectedJob=selectedJobId?allCleanings.find(job=>job.id===selectedJobId)??null:null;
- const weekLanes=(date:string)=>{const week=calendarDate(date);week.setUTCDate(week.getUTCDate()-week.getUTCDay());const start=calendarValue(week);const end=new Date(week);end.setUTCDate(end.getUTCDate()+7);const counts=new Map<string,number>();if(calendarType==='cleanings'){for(const job of cleanings){if(job.date>=start&&job.date<calendarValue(end))counts.set(job.date,(counts.get(job.date)??0)+1);}return Math.max(0,...counts.values());}
-  // Only lanes for what this view draws: stay bars in Bookings, cleaning pills in Cleanings.
-  return Math.max(0,...(weeks.get(start)??[]).map(segment=>segment.lane+1));};
+ const weekLanes=(date:string)=>{const week=calendarDate(date);week.setUTCDate(week.getUTCDate()-week.getUTCDay());const start=calendarValue(week);return Math.max(0,...(weeks.get(start)??[]).map(segment=>segment.lane+1));};
  const minHeight=(date:string)=>40+weekLanes(date)*24;
- return <><BookingCalendar month={month} connected dayLabel={calendarType} onDaySelect={value=>{setSelectedJobId(null);setSelectedDay(value);}} dayMinHeight={minHeight}>{date=>{
-  const week=calendarDate(date);week.setUTCDate(week.getUTCDate()-week.getUTCDay());
-  const segments=weeks.get(calendarValue(week))??[];
-  const lanes=weekLanes(date);
-  const barHeight=20;
-  const laneHeight=barHeight+4;
-  return <><div className="owner-week-lanes" style={{height:lanes*laneHeight}}>{segments.filter(segment=>calendarType==='bookings'&&segment.start===date).map(({block,days,lane,continuesBefore,continuesAfter})=>{
-   const state=block.label??(block.removed?'Removed':block.kind==='reservation'?'Stay':block.kind==='blocked'?'Blocked':'Unconfirmed');
-   const conflict=block.changes.some(change=>change.type==='conflict');
-   const source=[...new Set(block.providers)].map(provider=>provider==='airbnb'?'Airbnb':provider==='vrbo'?'Vrbo':provider==='manual'?'Manual / direct':provider).join(', ')||'Unknown';
-   const detail=`${state}${conflict?' · Conflict':''} · ${formatDate(block.startDate)} to ${formatDate(block.endDate)}`;
-   return <Tooltip.Root key={block.id}><Tooltip.Trigger delay={0} type="button" className={`owner-month-event owner-connected-stay ${block.kind}${block.removed?' removed':''}${conflict?' conflict':''}`} data-continues-before={continuesBefore||undefined} data-continues-after={continuesAfter||undefined} style={{background:ownerPropertyColor(block.propertyId),color:'#fff',height:barHeight,minHeight:barHeight,top:lane*laneHeight,left:6,width:`calc(${days*100}% + ${(days-1)} * var(--booking-gap) - 12px)`}} onClick={()=>onSelect(block)} aria-label={`${block.propertyName}, Source: ${source}, ${detail}`}><span className="owner-month-label">{block.propertyName}</span></Tooltip.Trigger><Tooltip.Portal><Tooltip.Positioner side="top" sideOffset={8} style={{zIndex:100}}><Tooltip.Popup className="bloom-booking-tooltip"><strong>{block.propertyName}</strong><span>Source: {source}</span><span>{detail}</span></Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal></Tooltip.Root>;
-  })}{(calendarType==='cleanings'?cleanings:[]).filter(job=>job.date===date).map((job,lane)=><button type="button" key={job.id} className="owner-month-event owner-cleaning-event" style={{position:'absolute',top:lane*laneHeight,left:6,width:'calc(100% - 12px)',height:barHeight,minHeight:barHeight}} aria-label={`${job.propertyName} · Cleaning`} onClick={()=>{setSelectedJobId(null);setSelectedDay(date);}}><span className="owner-month-label">{job.propertyName}</span></button>)}</div></>;
- }}</BookingCalendar>{selectedDay&&!selectedJob&&<CleanerDayDialog calendarType={calendarType} date={selectedDay} jobs={calendarType==='cleanings'?dayJobs:[]} bookings={dayBlocks} onSelectBooking={block=>{setSelectedDay(null);onSelect(block);}} creation={{propertyId:initialPropertyId,onCreated:result=>onCreated?.(result),onViewDate}} onSelect={job=>setSelectedJobId(job.id)} onClose={()=>{const date=selectedDay;setSelectedDay(null);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`button[data-calendar-date="${date}"]`)?.focus());}}/>}{/* The job dialog shares the admin job frame and its styles. */}{selectedJob&&<div className="bloom-cleaner" style={{display:'contents'}}><Modal className="cleaner-day-dialog admin-job-dialog bloom-job-frame" title={`Manage cleaning · ${selectedJob.propertyName}`} onClose={()=>setSelectedJobId(null)}><OwnerJob key={selectedJob.id} cleaning={selectedJob} job={jobOf(selectedJob)} onChanged={()=>onCleaningChanged?.()} onClose={()=>setSelectedJobId(null)} onReport={()=>setReportJob(selectedJob.id)}/></Modal></div>}{reportJob&&<CleaningReport jobId={reportJob} onClose={()=>setReportJob(null)}/>}</>;
+ const calendar=calendarType==='cleanings'
+  ? <BookingCalendar month={month} dayLabel="cleanings" onDaySelect={value=>{setSelectedJobId(null);setSelectedDay(value);}}>{date=><>{cleanings.filter(item=>item.date===date).map(item=>{
+     const full=jobOf(item);
+     const capacity=full.capacity??2;
+     const open=full.status==='open'&&full.activeCleanerCount<capacity;
+     return <div key={item.id}><button type="button" className={`day-pill${open?' open':''}`} onClick={()=>{setSelectedJobId(null);setSelectedDay(date);}} aria-label={`${item.propertyName}, ${formatDate(date)}, ${full.activeCleanerCount} of ${capacity} assigned, ${full.status}${full.reviewRequired?', needs attention':''}`}>{open?<span className="dp-plus"><Icon name="plus" size={12}/></span>:full.activeCleanerCount>0&&<span className="dp-plus">{full.activeCleanerCount}</span>}<span className="dp-label">{item.propertyName}</span></button>{full.reviewRequired&&<span className="bloom-block-notice">{reviewLabel(full)}</span>}</div>;
+    })}</>}</BookingCalendar>
+  : <BookingCalendar month={month} connected dayLabel="bookings" onDaySelect={value=>{setSelectedJobId(null);setSelectedDay(value);}} dayMinHeight={minHeight}>{date=>{
+     const week=calendarDate(date);week.setUTCDate(week.getUTCDate()-week.getUTCDay());
+     const segments=weeks.get(calendarValue(week))??[];
+     const lanes=weekLanes(date);
+     const barHeight=20;
+     const laneHeight=barHeight+4;
+     return <><div className="owner-week-lanes" style={{height:lanes*laneHeight}}>{segments.filter(segment=>segment.start===date).map(({block,days,lane,continuesBefore,continuesAfter})=>{
+      const state=block.label??(block.removed?'Removed':block.kind==='reservation'?'Stay':block.kind==='blocked'?'Blocked':'Unconfirmed');
+      const conflict=block.changes.some(change=>change.type==='conflict');
+      const source=[...new Set(block.providers)].map(provider=>provider==='airbnb'?'Airbnb':provider==='vrbo'?'Vrbo':provider==='manual'?'Manual / direct':provider).join(', ')||'Unknown';
+      const detail=`${state}${conflict?' · Conflict':''} · ${formatDate(block.startDate)} to ${formatDate(block.endDate)}`;
+      return <Tooltip.Root key={block.id}><Tooltip.Trigger delay={0} type="button" className={`owner-month-event owner-connected-stay ${block.kind}${block.removed?' removed':''}${conflict?' conflict':''}`} data-continues-before={continuesBefore||undefined} data-continues-after={continuesAfter||undefined} style={{background:ownerPropertyColor(block.propertyId),color:'#fff',height:barHeight,minHeight:barHeight,top:lane*laneHeight,left:6,width:`calc(${days*100}% + ${(days-1)} * var(--booking-gap) - 12px)`}} onClick={()=>onSelect(block)} aria-label={`${block.propertyName}, Source: ${source}, ${detail}`}><span className="owner-month-label">{block.propertyName}</span></Tooltip.Trigger><Tooltip.Portal><Tooltip.Positioner side="top" sideOffset={8} style={{zIndex:100}}><Tooltip.Popup className="bloom-booking-tooltip"><strong>{block.propertyName}</strong><span>Source: {source}</span><span>{detail}</span></Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal></Tooltip.Root>;
+     })}</div></>;
+    }}</BookingCalendar>;
+ return <>{calendar}{selectedDay&&!selectedJob&&<CleanerDayDialog calendarType={calendarType} date={selectedDay} jobs={calendarType==='cleanings'?dayJobs:[]} bookings={dayBlocks} onSelectBooking={block=>{setSelectedDay(null);onSelect(block);}} creation={{propertyId:initialPropertyId,onCreated:result=>onCreated?.(result),onViewDate}} onSelect={job=>setSelectedJobId(job.id)} onClose={()=>{const date=selectedDay;setSelectedDay(null);requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`button[data-calendar-date="${date}"]`)?.focus());}}/>}{/* The job dialog shares the admin job frame and its styles. */}{selectedJob&&<div className="bloom-cleaner" style={{display:'contents'}}><Modal className="cleaner-day-dialog admin-job-dialog bloom-job-frame" title={`Manage cleaning · ${selectedJob.propertyName}`} onClose={()=>setSelectedJobId(null)}><OwnerJob key={selectedJob.id} cleaning={selectedJob} job={jobOf(selectedJob)} onChanged={()=>onCleaningChanged?.()} onClose={()=>setSelectedJobId(null)} onReport={()=>setReportJob(selectedJob.id)}/></Modal></div>}{reportJob&&<CleaningReport jobId={reportJob} onClose={()=>setReportJob(null)}/>}</>;
 }

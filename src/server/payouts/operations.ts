@@ -3,7 +3,7 @@ import 'server-only';
 import { currentUser, requireAdmin } from '@/server/auth/session';
 import { mutation, uuid } from '@/server/db/http';
 import { userRpc } from '@/server/db/rpc';
-import type { CleanerPayouts, PayoutDetail, PayoutSummary } from '@/contracts/payouts';
+import type { AdminOwnerBillingSummary, CleanerPayouts, OwnerBillingDetail, PayoutDetail, PayoutSummary } from '@/contracts/payouts';
 
 export async function payoutSummary() {
   await requireAdmin();
@@ -43,4 +43,16 @@ export async function ownerPayoutMutation(request:Request,cleanerId:string,actio
   const fields={payment:['amountCents','method','paymentDate','note','allocations'],adjustment:['cleaningId','amountCents','reason'],void:['reason'],preference:['method']};
   const {body,key}=await mutation(request,fields[action]);
   return userRpc<{id:string}>('bloom_owner_payout_action',{p_cleaner:uuid(cleanerId),p_action:action,p_data:paymentId?{...body,paymentId:uuid(paymentId)}:body,p_key:key});
+}
+export async function ownerBillingDetail() {
+  await requireOwnerPayer();
+  return userRpc<OwnerBillingDetail>('bloom_owner_billing');
+}
+export async function adminBillingSummary() {
+  await requireAdmin();
+  return userRpc<AdminOwnerBillingSummary>('bloom_owner_billing');
+}
+export async function adminBillingDetail(ownerId:string) {
+  await requireAdmin();
+  return userRpc<OwnerBillingDetail>('bloom_owner_billing',{p_owner:uuid(ownerId)});
 }

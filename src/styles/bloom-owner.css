@@ -867,10 +867,36 @@
 /* While the Drafts page is open, hide the page chrome above it (admin tabs and heading, owner filters). */
 main:has(.owner-drafts-page) .main-inner > :not(:has(.owner-drafts-page)):not(.owner-drafts-page) { display:none !important; }
 
-/* Phone calendar for owners: same full-page layout as cleaners (pinned header + toolbar, stacked months, floating pill, Filters drawer). */
+/* Owner Cleanings pills: match Cleaner/Admin calendar pill visual language (dashed pink open, soft fill staffed). */
+.bloom-owner .day-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--gray-fill, #ececec); border-radius: var(--r-full, 999px);
+  border: 1.5px solid transparent;
+  padding: 4px 12px 4px 8px; width: 100%; min-width: 0; min-height: 30px;
+  cursor: pointer; text-align: left; font: inherit;
+  transition: all 130ms ease; overflow: hidden; box-sizing: border-box;
+}
+.bloom-owner .day-pill:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.bloom-owner .day-pill .dp-label {
+  font-size: 12.5px; font-weight: 700; color: var(--ink-2);
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bloom-owner .day-pill .dp-plus {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 18px; width: 18px; height: 18px; border-radius: 50%;
+  background: rgba(255,255,255,0.75); color: var(--ink-2);
+  font-size: 10px; font-weight: 700; line-height: 1;
+}
+.bloom-owner .day-pill .dp-plus svg { display: block; }
+.bloom-owner .day-pill.open { background: transparent; border: 1.5px dashed var(--bloom); }
+.bloom-owner .day-pill.open .dp-label { color: var(--bloom-deep); font-weight: 700; }
+.bloom-owner .day-pill.open .dp-plus { background: var(--bloom-soft); color: var(--bloom-deep); }
+
+/* Phone layout for owners: consistent flex topbar across ALL views (fixes avatar shift on Listings/Payouts/etc.), stacked months, floating pill, Filters drawer. */
 @media (max-width: 600px) {
-  .bloom-owner .topbar.bloom-compact-header:has(.phone-toolbar) { position:sticky; top:0; z-index:30; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:#f5f2ec; }
-  .bloom-owner .topbar.bloom-compact-header:has(.phone-toolbar) > .brand { order:0; }
+  .bloom-owner { --booking-cell-min-height: 128px; }
+  .bloom-owner .topbar.bloom-compact-header { position:sticky; top:0; z-index:30; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px; background:#f5f2ec; }
+  .bloom-owner .topbar.bloom-compact-header > .brand { order:0; }
   .bloom-owner .topbar.bloom-compact-header > .topbar-right { order:1; display:flex; align-items:center; justify-content:flex-end; gap:10px; width:auto; margin-left:auto; }
   .bloom-owner .topbar.bloom-compact-header > .topbar-right > :not(dialog) { flex:0 0 auto; width:auto; margin:0; }
   .bloom-owner .phone-toolbar { order:2; display:flex; align-items:center; gap:8px; width:100%; min-width:0; }
@@ -884,8 +910,13 @@ main:has(.owner-drafts-page) .main-inner > :not(:has(.owner-drafts-page)):not(.o
   .bloom-owner .phone-filters-button[data-active] { border:1px solid #b85563; }
   .bloom-owner .main-inner { padding-bottom:136px; }
   .bloom-owner .phone-month { scroll-margin-top:var(--phone-header-height, 132px); }
+  .bloom-owner .phone-month + .phone-month { margin-top:12px; }
   .bloom-owner .phone-month-title { margin:20px 4px 12px; font-size:24px; font-weight:700; letter-spacing:-.02em; }
   .bloom-owner .phone-months-edge { height:1px; }
+  .bloom-owner .phone-month .bookingCell { min-height:var(--booking-cell-min-height); aspect-ratio:auto; }
+  .bloom-owner .day-pill, .bloom-owner .day-pill.open { min-height:44px; padding:3px; gap:2px; justify-content:flex-start; }
+  .bloom-owner .day-pill .dp-plus { display:none; }
+  .bloom-owner .day-pill .dp-label { display:block; min-width:0; font-size:11px; }
   .bloom-owner .phone-month td[data-outside] > * { visibility:hidden; }
   .bloom-owner .phone-month tbody tr:not(:has(td:not([data-outside]))) { display:none; }
   .bloom-owner .phone-view-nav { position:fixed; left:50%; bottom:max(28px, calc(env(safe-area-inset-bottom) + 12px)); z-index:40; transform:translateX(-50%); width:min(calc(100vw - 32px), 440px); }
