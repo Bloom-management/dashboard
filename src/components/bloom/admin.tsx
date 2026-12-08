@@ -33,6 +33,8 @@ import { CleanerDayDialog } from './cleaner-day-dialog';
 import { OwnerListings } from './owner-listings';
 import type { OwnerListing, OwnerListingsPage } from '../../contracts/owner-hub';
 import { PropertyPeoplePanel } from './property-people';
+import { PeoplePage } from './people-page';
+import { PlanBadge } from './plan-badge';
 import { PendingInvitations } from './pending-invitations';
 import { InvitePerson } from './invite-person';
 import { CleaningConfiguration, CompletionReport } from './cleaning-config';
@@ -63,9 +65,13 @@ import {ButtonContent} from './button-content';
 
 const noIntegration: BloomIntegration = {};
 const unavailable = <Empty title="This admin tool is not available yet">The management service must be connected before you can use this tool.</Empty>;
+type RoleFilter = 'all' | Role;
+type PeopleSort = 'name-asc' | 'name-desc' | 'role-asc' | 'location-asc';
+const roleFilterLabels: Record<RoleFilter, string> = { all: 'All roles', owner: 'Owners', cleaner: 'Cleaners', admin: 'Admins' };
+
 function UserRow({ user, currentUser, reload }: { user: AdminPerson; currentUser: SessionUser; reload: () => void }) {
   const mutation = useMutation();
-  return <tr><th scope="row">{user.displayName}</th><td>{user.email??'Not available'}</td><td>
+  return <tr><th scope="row"><div className="people-name-cell"><span>{user.displayName}</span>{user.role==='owner'&&<PlanBadge plan={user.plan??'anthurium'}/>}</div></th><td>{user.email??'Not available'}</td><td>
     <Select aria-label={`Role for ${user.displayName}`} value={user.role} disabled={user.id===currentUser.id||mutation.busy} onChange={async event=>{
       const role=event.target.value as Role;
       if(await mutation.run({role},key=>request(`/admin/users/${encodeURIComponent(user.id)}/role`,{body:{role},key})))reload();
@@ -74,6 +80,43 @@ function UserRow({ user, currentUser, reload }: { user: AdminPerson; currentUser
     {user.id===currentUser.id&&<small>Your account</small>}
     {!!mutation.error&&<ErrorNotice error={mutation.error}/>}
   </td><td>{user.location??'—'}</td></tr>;
+}
+
+function AdminPeopleTable({ loader, currentUser }: { loader: (cursor: string | null, signal: AbortSignal) => Promise<{ items: AdminPerson[]; nextCursor: string | null }>; currentUser: SessionUser }) {
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const [sort, setSort] = useState<PeopleSort>('name-asc');
+  const loadAll = useCallback(async (signal: AbortSignal) => {
+    const items: AdminPerson[] = [];
+    const seen = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const page = await loader(cursor, signal);
+      items.push(...page.items);
+      cursor = page.nextCursor;
+      if (cursor) {
+        if (seen.has(cursor) || seen.size >= 50) break;
+        seen.add(cursor);
+      }
+    } while (cursor && !signal.aborted);
+    return items;
+  }, [loader]);
+  const resource = useResource(loadAll);
+  if (resource.loading) return <Loading />;
+  if (resource.error) return <ErrorNotice error={resource.error} retry={resource.reload} />;
+  const filtered = (resource.data ?? [])
+    .filter(item => roleFilter === 'all' || item.role === roleFilter)
+    .sort((a, b) => {
+      if (sort === 'name-desc') return b.displayName.localeCompare(a.displayName);
+      if (sort === 'role-asc') return a.role.localeCompare(b.role) || a.displayName.localeCompare(b.displayName);
+      if (sort === 'location-asc') return (a.location ?? 'zzz').localeCompare(b.location ?? 'zzz') || a.displayName.localeCompare(b.displayName);
+      return a.displayName.localeCompare(b.displayName);
+    });
+  return <PeoplePage key={`${roleFilter}:${sort}`} items={filtered} label="People">{users => <div className="admin-people-table-scroll"><table className="admin-people-table"><thead><tr>
+    <th scope="col" className="people-th-interactive"><div className="people-th-head"><span>Name</span><button type="button" className="people-filter-trigger" data-active={sort==='name-desc'||undefined} aria-label="Sort by name" onClick={()=>setSort(current=>current==='name-asc'?'name-desc':'name-asc')}>{sort==='name-desc'?'↓':'↑'}</button></div></th>
+    <th scope="col">Email</th>
+    <th scope="col" className="people-th-interactive"><div className="people-th-head"><span>Role{roleFilter!=='all'&&<em className="people-filter-active"> · {roleFilterLabels[roleFilter]}</em>}</span><DropdownMenu><DropdownMenuTrigger className="people-filter-trigger" data-active={roleFilter!=='all'||undefined} aria-label="Filter by role"><Icon name="filter" size={14}/></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuRadioGroup value={roleFilter} onValueChange={value=>setRoleFilter(value as RoleFilter)}>{(['all','owner','cleaner','admin'] as const).map(option=><DropdownMenuRadioItem key={option} value={option}>{roleFilterLabels[option]}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu></div></th>
+    <th scope="col" className="people-th-interactive"><div className="people-th-head"><span>Location</span><button type="button" className="people-filter-trigger" data-active={sort==='location-asc'||undefined} aria-label="Sort by location" onClick={()=>setSort(current=>current==='location-asc'?'name-asc':'location-asc')}>↕</button></div></th>
+  </tr></thead><tbody>{users.map(item => <UserRow key={item.id} user={item} currentUser={currentUser} reload={resource.reload} />)}</tbody></table>{!users.length&&<p className="payout-empty">No people found.</p>}</div>}</PeoplePage>;
 }
 
 function RequestRow({ item, reload, integration }: { item: CityRequest; reload: () => void; integration: BloomIntegration }) {
@@ -341,7 +384,7 @@ function AdminContent({ user, integration, initialPropertyId }: { user: SessionU
     {view === 'payouts' && <AdminPayouts key={search.get('cleaner')??'all'} initialCleanerId={search.get('cleaner')} onCloseLinkedCleaner={()=>router.replace('/admin?view=payouts')}/>}
     {view === 'jobs' && <Jobs user={user} integration={integration} phone={phone ? {calendarType,setCalendarType,todayRequest,filtersOpen,setFiltersOpen,setFiltersActive} : undefined} />}
     {view === 'properties' && (integration.admin && integration.listCities ? <Properties integration={integration} initialPropertyId={initialPropertyId}/> : unavailable)}
-    {view === 'users' && (integration.admin ? <><InvitePerson onSent={()=>setInvitationRevision(v=>v+1)}/><PendingInvitations revision={invitationRevision}/><Paginated loader={integration.admin.users} render={(users, reload) => <div className="admin-people-table-scroll"><table className="admin-people-table"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Location</th></tr></thead><tbody>{users.map(item => <UserRow key={item.id} user={item} currentUser={user} reload={reload} />)}</tbody></table>{!users.length&&<p>No people found.</p>}</div>} /></> : unavailable)}
+    {view === 'users' && (integration.admin ? <><InvitePerson onSent={()=>setInvitationRevision(v=>v+1)}/><PendingInvitations revision={invitationRevision}/><AdminPeopleTable loader={integration.admin.users} currentUser={user} /></> : unavailable)}
     {view === 'cities' && <ServiceCities/>}
     {view === 'requests' && (integration.admin ? <Paginated loader={integration.admin.cityRequests} render={(items, reload) => <>{items.length ? items.map(item => <RequestRow key={item.id} item={item} reload={reload} integration={integration} />) : <Empty title="No requests" />}</>} /> : unavailable)}
 

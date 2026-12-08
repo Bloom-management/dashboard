@@ -22,6 +22,7 @@ import { Input } from '../../../components/ui/input';
 import { Calendar } from '../../../components/ui/calendar';
 import type { DateRange } from 'react-day-picker';
 import { ProfileAvatar, ProfileCardSurface, type Appearance } from '../../../components/bloom/profile-menu';
+import { PlanBadge, PlanIcon } from '../../../components/bloom/plan-badge';
 
 const icons: IconName[] = ['grid', 'list', 'left', 'right', 'close', 'plus', 'minus', 'pin', 'house', 'trash', 'arrow-left', 'arrow-right', 'arrow-up-right', 'door'];
 
@@ -216,7 +217,7 @@ export function DesignGallery() {
         <div style={row}><Specimen label="Brand role=cleaner"><Brand role="cleaner" /></Specimen><Specimen label="Brand role=owner"><Brand role="owner" /></Specimen><Specimen label="Brand role=admin"><Brand role="admin" /></Specimen></div>
         <div style={{ ...row, marginTop: 28 }}>{icons.map(name => <Specimen key={name} label={name}><Icon name={name} size={24} /></Specimen>)}</div>
         <div style={{ ...row, marginTop: 28 }}>{(['soft', 'plain', 'outline'] as const).flatMap(variant => (['sm', 'md', 'lg'] as const).map(size => <Specimen key={variant + size} label={`IconButton ${variant}/${size}`}><IconButton icon="plus" label="Add" variant={variant} size={size} /></Specimen>))}</div>
-        <div style={{ ...row, marginTop: 28 }}><Specimen label="PersonAvatar"><PersonAvatar /></Specimen><Specimen label="ProviderLogo airbnb"><ProviderLogo provider="airbnb" /></Specimen><Specimen label="ProviderLogo vrbo"><ProviderLogo provider="vrbo" /></Specimen><Specimen label="bloom-initial"><span className="bloom-initial">A</span></Specimen></div>
+        <div style={{ ...row, marginTop: 28 }}><Specimen label="PersonAvatar"><PersonAvatar /></Specimen><Specimen label="ProviderLogo airbnb"><ProviderLogo provider="airbnb" /></Specimen><Specimen label="ProviderLogo vrbo"><ProviderLogo provider="vrbo" /></Specimen><Specimen label="bloom-initial"><span className="bloom-initial">A</span></Specimen><Specimen label="PlanBadge · anthurium"><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span className="billing-plan-icon" data-plan="anthurium"><PlanIcon plan="anthurium" size={30} /></span><PlanBadge plan="anthurium" /></div></Specimen><Specimen label="PlanBadge · orchid"><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span className="billing-plan-icon" data-plan="orchid"><PlanIcon plan="orchid" size={30} /></span><PlanBadge plan="orchid" /></div></Specimen></div>
       </Section>
 
       <Section title="Buttons">

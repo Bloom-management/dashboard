@@ -18,7 +18,49 @@ export type RecordPaymentInput = { amountCents:number; method:PaymentMethod; pay
 export type PayerPayouts = {payerId:string|null;payerName:string;payerType:'bloom'|'owner';detail:PayoutDetail};
 export type CleanerPayouts = PayoutDetail & { nextPayoutAt:string; payoutTimezone:string; payers?:PayerPayouts[]; achEnabled?:boolean };
 
-export type BillingPlan = { id:'anthurium'; name:'Anthurium'; status:'active' };
+export type BillingPlanId = 'anthurium' | 'orchid';
+export type BillingPlanTier = {
+  id: BillingPlanId;
+  name: 'Anthurium' | 'Orchid';
+  tagline: string;
+  price: string;
+  cadence: string;
+  badge?: string;
+  leadIn?: string;
+  features: readonly string[];
+};
+export const billingPlans: readonly BillingPlanTier[] = [
+  {
+    id: 'anthurium',
+    name: 'Anthurium',
+    tagline: 'Run every listing in one place',
+    price: '$20',
+    cadence: 'Per listing per month. Included at no charge with Bloom cleaning or cohosting.',
+    badge: 'Included',
+    features: [
+      'Unified calendar synced with 80+ listing channels',
+      'Cleaner check-in and check-out tracking',
+      'Photo logs from every turnover',
+      'Guest notes',
+      'Inventory tracking with low-supply alerts',
+    ],
+  },
+  {
+    id: 'orchid',
+    name: 'Orchid',
+    tagline: 'A digital cohost for your guests',
+    price: '$80',
+    cadence: 'Per month, billed monthly in advance.',
+    leadIn: 'Everything in Anthurium, plus:',
+    features: [
+      "Digital cohost agent that replies to guests in Host's name",
+      'Late-night guest responses',
+      'Guest inquiries',
+      'Availability questions',
+    ],
+  },
+] as const;
+export type BillingPlan = { id:BillingPlanId; name:'Anthurium'|'Orchid'; status:'active' };
 export type BillingHouse = { id:string; address:string; name:string|null; kind:'room_house'|'entire_home'; roomCount:number|null };
 export type OwnerBillingCharge = { id:string; kind:'cleaning'|'cohosting'|'adjustment'; description:string; serviceDate:string; propertyName:string|null; amountCents:number; paidCents:number; remainingCents:number; status:'unpaid'|'partial'|'paid'; createdAt:string };
 export type OwnerBillingPayment = { id:string; amountCents:number; method:PaymentMethod; rail:PaymentRail; settlementStatus:SettlementStatus; paymentDate:string; estimatedArrivalDate:string|null; note:string|null; failureMessage:string|null; voidedAt:string|null; voidReason:string|null; createdAt:string };

@@ -2,9 +2,10 @@
 import {Select} from '../ui/select';
 import {SelectorPill} from './selector-pill';
 import {BackButton} from './back-button';
+import {PlanIcon} from './plan-badge';
 
 import {createContext,useContext,useCallback,useRef,useState,type FormEvent} from 'react';
-import {paymentMethods,type AdminOwnerBillingSummary,type OwnerBillingDetail,type PaymentMethod,type PayoutAccountSummary,type PayoutSummary,type PayoutDetail,type PayoutCleaning,type PayoutPayment} from '../../contracts/payouts';
+import {billingPlans,paymentMethods,type AdminOwnerBillingSummary,type OwnerBillingDetail,type PaymentMethod,type PayoutAccountSummary,type PayoutSummary,type PayoutDetail,type PayoutCleaning,type PayoutPayment} from '../../contracts/payouts';
 import {request} from './api';
 import {Modal,Loading,ErrorNotice,useResource} from './primitives';
 import {DatePicker} from './date-picker';
@@ -97,26 +98,45 @@ export function OwnerBloomBilling(){
   const load=useCallback((signal:AbortSignal)=>request<OwnerBillingDetail>('/owner/billing',{signal}),[]);
   const data=useResource(load);
   const [selectedChargeId,setSelectedChargeId]=useState<string|null>(null);
+  const [plansOpen,setPlansOpen]=useState(false);
   const selectedCharge=data.data?.charges.find(item=>item.id===selectedChargeId)??null;
   const method=data.data?.billingMethod;
   const connected=method?.status==='active';
   const plan=data.data?.plan??{id:'anthurium',name:'Anthurium',status:'active'};
   const houses=data.data?.houses??[];
-  const anthuriumIcon=<svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {/* Pointed heart-shaped spathe outline */}
-    <path d="M17.2 3.2c.2 1.2-.2 2.1-1.3 3.1C11 10 6.8 14.3 7.2 19.6c.3 3.5 3.1 5.4 6.2 4.6 1-.3 1.8-.9 2.3-1.7.6 1 1.7 1.8 3.2 1.9 3.6.3 6.3-2.5 5.9-6.6-.4-4.2-3.4-8.4-6.9-11.5-.8-.7-1-1.7-.7-3.1Z"/>
-    {/* Subtle botanical contour veins */}
-    <path d="M13.6 22.2c-2.5-.8-3.8-3.2-3.2-6.5.5-2.7 2.2-5.4 4.8-7.8" strokeWidth="0.95" opacity="0.55"/>
-    <path d="M18.4 22.3c2.4-.7 3.7-2.7 3.4-5.7-.3-2.6-1.6-5.2-3.7-7.4" strokeWidth="0.95" opacity="0.55"/>
-    {/* Angled elongated spadix rising from the notch */}
-    <path d="M15.4 20.6c-.4-.3-.5-1-.3-1.8l3.7-12.1c.3-.9 1.1-1.4 1.7-1.2.6.2.9 1 .6 1.9l-3.7 12.1c-.3.9-1.2 1.5-2 1.1Z" fill="var(--bloom-soft,#f7dde4)"/>
-    {/* Slender curving stem */}
-    <path d="M15.7 22.5c-.4 2.4-.7 5-.7 7.3"/>
-  </svg>;
   const houseIcon=<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>;
   const bankIcon=<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M2 18h20M12 3l9 5H3l9-5Z"/></svg>;
+  const checkIcon=<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 4.8"/></svg>;
   return <section className="admin-payouts billing-view" aria-label="Bloom billing">
-    {data.loading?<Loading/>:data.error?<ErrorNotice error={data.error} retry={data.reload}/>:data.data&&(selectedCharge?<div className="billing-invoice-modal">
+    {data.loading?<Loading/>:data.error?<ErrorNotice error={data.error} retry={data.reload}/>:data.data&&(plansOpen?<div className="billing-invoice-modal">
+      <BackButton onClick={()=>setPlansOpen(false)}>Back to billing</BackButton>
+      <div className="billing-plans-grid">{billingPlans.map(option=>{
+        const current=option.id===plan.id;
+        return <article className="billing-plan-card" key={option.id} data-plan={option.id} data-current={current||undefined}>
+          <div className="billing-plan-card-top">
+            <span className="billing-plan-icon" data-plan={option.id}><PlanIcon plan={option.id} size={30}/></span>
+            <div className="billing-plan-card-mobile-meta">
+              <div className="billing-method-line">
+                <strong>{option.name}</strong>
+                {current&&<span className="payout-ach-pill connected">Active</span>}
+              </div>
+              <span className="billing-method-sub">{option.price}</span>
+            </div>
+            {(current||option.badge)&&<span className="payout-ach-pill connected billing-plan-card-badge">{current?'Active':option.badge}</span>}
+          </div>
+          <div className="billing-plan-card-body">
+            <h4>{option.name}</h4>
+            <p className="billing-plan-tagline">{option.tagline}</p>
+            <strong className="billing-plan-price">{option.price}</strong>
+            <p className="billing-plan-cadence">{option.cadence}</p>
+            <button type="button" className={current?'bloom-button secondary billing-plan-cta':'bloom-button billing-plan-cta'} disabled>{current?'Current plan':`Choose ${option.name}`}</button>
+            <hr className="billing-plan-divider"/>
+            {option.leadIn&&<p className="billing-plan-lead">{option.leadIn}</p>}
+            <ul className="billing-plan-features">{option.features.map(feature=><li key={feature}><span className="billing-plan-check">{checkIcon}</span><span>{feature}</span></li>)}</ul>
+          </div>
+        </article>;
+      })}</div>
+    </div>:selectedCharge?<div className="billing-invoice-modal">
       <BackButton onClick={()=>setSelectedChargeId(null)}>Back to invoices</BackButton>
       <div className="payout-card-heading">
         <div><h4>{selectedCharge.propertyName??selectedCharge.description}</h4><p>{formatDate(selectedCharge.serviceDate)} · {selectedCharge.kind==='cohosting'?'Co-hosting':selectedCharge.kind==='adjustment'?'Adjustment':'Bloom cleaning'}</p></div>
@@ -130,7 +150,7 @@ export function OwnerBloomBilling(){
       </dl>
     </div>:<>
       <section className="billing-plan-row" aria-label="Plan">
-        <span className="billing-plan-icon">{anthuriumIcon}</span>
+        <span className="billing-plan-icon" data-plan={plan.id}><PlanIcon plan={plan.id} size={30}/></span>
         <div className="billing-plan-meta">
           <div className="billing-method-line">
             <strong>{plan.name}</strong>
@@ -138,7 +158,7 @@ export function OwnerBloomBilling(){
           </div>
           <span className="billing-method-sub">Plan</span>
         </div>
-        <button type="button" className="bloom-button secondary billing-compact-btn" disabled>Adjust plan</button>
+        <button type="button" className="bloom-button secondary billing-compact-btn" onClick={()=>setPlansOpen(true)}>Adjust plan</button>
       </section>
       <section className="billing-section" aria-label="Houses">
         <div className="billing-section-head">

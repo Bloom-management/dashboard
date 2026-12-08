@@ -317,8 +317,40 @@ dialog.cleaner-city-dialog { width:min(480px,calc(100vw - 24px)); border-radius:
 .admin-people-table thead { background:var(--cream-2); }
 .admin-people-table tbody tr:last-child > * { border-bottom:0; }
 .admin-people-table td:nth-child(2) { color:var(--muted); overflow-wrap:anywhere; }
-.admin-people-table select { min-width:140px; width:100%; }
+.admin-people-table select { min-width:132px; width:auto; }
 .admin-people-table small { display:block; margin-top:6px; color:var(--muted); }
+.people-name-cell { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.people-plan-badge {
+  --plan-fill: var(--bloom-soft,#f7dde4);
+  display:inline-flex; align-items:center; gap:5px;
+  padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap;
+  background:var(--bloom-soft,#f7dde4); color:var(--bloom-deep,#a95464);
+}
+.people-plan-badge[data-plan="orchid"] {
+  --plan-fill: #efe8fa;
+  background:#efe8fa; color:#6e55a8;
+}
+.people-th-head { display:inline-flex; align-items:center; gap:6px; }
+.people-filter-active { font-style:normal; font-weight:600; color:var(--bloom-deep,#a95464); font-size:12px; }
+.people-filter-trigger {
+  display:inline-grid; place-items:center; width:28px; height:28px; padding:0;
+  border:1px solid transparent; border-radius:8px; background:transparent;
+  color:var(--muted,#777366); font:inherit; font-size:13px; cursor:pointer;
+  transition:opacity 140ms ease, background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+@media(hover:hover) {
+  .people-filter-trigger { opacity:0; }
+  .people-th-interactive:hover .people-filter-trigger,
+  .people-th-interactive:focus-within .people-filter-trigger,
+  .people-filter-trigger[data-active],
+  .people-filter-trigger[data-popup-open] { opacity:1; }
+}
+.people-filter-trigger:hover, .people-filter-trigger[data-popup-open] {
+  background:var(--card,#fff); border-color:var(--line-2,#d5d0c6); color:var(--ink,#2d2a1f);
+}
+.people-filter-trigger[data-active] {
+  background:var(--bloom-soft,#f7dde4); color:var(--bloom-deep,#a95464);
+}
 @media(max-width:600px) { .admin-people-table { min-width:540px; } .admin-people-table th,.admin-people-table td { padding:14px; } }
 
 /* Fixed canvas: each column has its own vertical panel layout. */
