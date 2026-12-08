@@ -1,11 +1,12 @@
 'use client';
 import {Select} from '../ui/select';
 import {SelectorPill} from './selector-pill';
+import {BackButton} from './back-button';
 
 import {createContext,useContext,useCallback,useRef,useState,type FormEvent} from 'react';
 import {paymentMethods,type AdminOwnerBillingSummary,type OwnerBillingDetail,type PaymentMethod,type PayoutAccountSummary,type PayoutSummary,type PayoutDetail,type PayoutCleaning,type PayoutPayment} from '../../contracts/payouts';
 import {request} from './api';
-import {Modal,Loading,ErrorNotice,Empty,useResource} from './primitives';
+import {Modal,Loading,ErrorNotice,useResource} from './primitives';
 import {DatePicker} from './date-picker';
 import {money,formatDate} from './dates';
 import './admin-payouts.css';
@@ -29,6 +30,7 @@ function usePayoutMutation(){
 const PayoutScope=createContext<'admin'|'owner'>('admin');
 function usePayoutBase(){const scope=useContext(PayoutScope);return useCallback((id:string)=>`/${scope}/payouts/${encodeURIComponent(id)}`,[scope]);}
 const timestamp=(value:string)=>new Date(value).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
+const shortDate=(value:string)=>new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(`${value}T12:00:00Z`));
 function MethodSelect({value,onChange,optional=false,label='Method'}:{value:string;onChange:(value:string)=>void;optional?:boolean;label?:string}){
   return <Select aria-label={label} value={value} required={!optional} onChange={event=>onChange(event.target.value)}><option value="">{optional?'Not set':'Choose method'}</option>{paymentMethods.map(method=><option key={method}>{method}</option>)}</Select>;
 }
@@ -47,18 +49,11 @@ function paymentBadge(payment:PayoutPayment){
   }
   return <span className="payout-status paid">Recorded</span>;
 }
-function HowPayoutsWork({scope}:{scope:'admin'|'owner'}){
-  return <div className="payout-flow-card" aria-label="How cleaner payouts work">
-    <div className="payout-flow-step"><span className="payout-flow-num">1</span><div><strong>Earnings lock on completion</strong><span>{scope==='owner'?'Private cleaning rates finalize when the job completes.':'Bloom-managed rates finalize at completion (solo or split).'}</span></div></div>
-    <div className="payout-flow-step"><span className="payout-flow-num">2</span><div><strong>Adjust before paying</strong><span>Add bonuses or corrections on any cleaning while keeping the original snapshot.</span></div></div>
-    <div className="payout-flow-step"><span className="payout-flow-num">3</span><div><strong>Settle outside Bloom (ACH ready)</strong><span>Record external payments today. Direct ACH bank transfers will plug into this same ledger.</span></div></div>
-  </div>;
-}
 export function AdminPayouts(props:{initialCleanerId?:string|null;onCloseLinkedCleaner?:()=>void;scope?:'admin'|'owner'}={}){
   const scope=props.scope??'admin';
   const [section,setSection]=useState<'cleaners'|'owners'>('cleaners');
   return <PayoutScope.Provider value={scope}><div className="admin-payouts-shell">
-    {scope==='admin'&&<div className="payout-header-bar"><div className="payout-header-copy"><p>Manage Bloom cleaner payouts and track owner billing on one ACH-ready ledger.</p></div><SelectorPill aria-label="Payout ledger">{(['cleaners','owners'] as const).map(tab=><button type="button" key={tab} className={`vt-btn${section===tab?' active':''}`} aria-pressed={section===tab} onClick={()=>setSection(tab)}>{tab==='cleaners'?'Cleaner payouts':'Owner billing'}</button>)}</SelectorPill></div>}
+    {scope==='admin'&&<div className="payout-header-bar"><SelectorPill aria-label="Payout ledger">{(['cleaners','owners'] as const).map(tab=><button type="button" key={tab} className={`vt-btn${section===tab?' active':''}`} aria-pressed={section===tab} onClick={()=>setSection(tab)}>{tab==='cleaners'?'Cleaner payouts':'Owner billing'}</button>)}</SelectorPill></div>}
     {scope==='admin'&&section==='owners'?<AdminOwnerBilling/>:<PayoutsContent {...props}/>}
   </div></PayoutScope.Provider>;
 }
@@ -69,15 +64,13 @@ function PayoutsContent({initialCleanerId=null,onCloseLinkedCleaner}:{initialCle
   const people=data.data?.people.filter(person=>(!outstanding||person.totalDueCents>0)&&person.name.toLowerCase().includes(search.trim().toLowerCase()))??[];
   const paidToDate=data.data?.paidToDateCents??data.data?.people.reduce((sum,p)=>sum+(p.paidToDateCents??0),0)??0;
   return <section className="admin-payouts" aria-label="Cleaner payouts">
-    <p>{scope==='owner'?'Amounts you owe your private cleaners. ':'Bloom-paid cleaning earnings. '}Track completed earnings and payments made outside Bloom. Recording a payment does not transfer money.</p>
-    <HowPayoutsWork scope={scope}/>
     {data.loading?<Loading/>:data.error?<ErrorNotice error={data.error} retry={data.reload}/>:data.data&&<>
       <div className="payout-kpi-grid">
-        <div className={`payout-summary${data.data.totalOutstandingCents>0?' payout-summary-due':''}`}><span>Total outstanding</span><strong>{money(data.data.totalOutstandingCents)}</strong><small>All unpaid completed work · USD · All time</small></div>
-        <div className="payout-summary"><span>Paid to date</span><strong>{money(paidToDate)}</strong><small>Settled &amp; recorded payouts across {data.data.people.length} {data.data.people.length===1?'cleaner':'cleaners'}</small></div>
-        <div className="payout-summary"><span>Payout rail</span><strong>{data.data.achEnabled?'Direct ACH':'Manual ledger'}</strong><span className={`payout-ach-pill${data.data.achEnabled?' connected':''}`}>{data.data.achEnabled?'ACH active':'ACH direct deposit ready'}</span><small>{scope==='owner'?'Schedule & method arranged directly with your team.':'Regular Bloom run: Mondays 8:00 AM Detroit time.'}</small></div>
+        <div className={`payout-summary${data.data.totalOutstandingCents>0?' payout-summary-due':''}`}><span>Total outstanding</span><strong>{money(data.data.totalOutstandingCents)}</strong></div>
+        <div className="payout-summary"><span>Paid to date</span><strong>{money(paidToDate)}</strong></div>
+        <div className="payout-summary"><span>Payout rail</span><strong>{data.data.achEnabled?'Direct ACH':'Manual'}</strong><span className={`payout-ach-pill${data.data.achEnabled?' connected':''}`}>{data.data.achEnabled?'ACH active':'ACH ready'}</span></div>
       </div>
-      {!!data.data.reviewCount&&<p className="bloom-notice">{data.data.reviewCount} completed cleaning {data.data.reviewCount===1?'entry needs':'entries need'} payout review. Unknown earnings are excluded from the total.{data.data.unassignedReviewCount>0&&` ${data.data.unassignedReviewCount} could not be linked to a cleaner.`}</p>}
+      {!!data.data.reviewCount&&<p className="bloom-notice">{data.data.reviewCount} {data.data.reviewCount===1?'entry needs':'entries need'} payout review.{data.data.unassignedReviewCount>0&&` ${data.data.unassignedReviewCount} unassigned.`}</p>}
       <div className="payout-toolbar"><label>Search cleaners<input type="search" placeholder="Search by name" value={search} onChange={event=>setSearch(event.target.value)}/></label><label className="payout-check"><input type="checkbox" checked={outstanding} onChange={event=>setOutstanding(event.target.checked)}/>Outstanding only</label><button className="bloom-button secondary" onClick={data.reload}>Refresh</button></div>
       <div className="payout-table-wrap"><table className="payout-table"><thead><tr><th scope="col">Name</th><th scope="col">Amount due</th><th scope="col">Method</th></tr></thead><tbody>{people.map(person=><tr key={person.id} onClick={()=>setSelected(person.id)}><th scope="row"><button className="payout-person" onClick={()=>setSelected(person.id)}>{person.name}</button>{person.reviewCount>0&&<small className="payout-review">{person.reviewCount} need review</small>}</th><td className={`payout-due-cell${person.totalDueCents>0?' has-due':''}`}>{money(person.totalDueCents)}</td><td><div className="payout-method-cell"><span>{person.preferredMethod??'Not set'}</span>{person.payoutAccount&&bankBadge(person.payoutAccount)}</div></td></tr>)}</tbody></table>{!people.length&&<p className="payout-empty">No cleaners match these filters.</p>}</div>
     </>}{selected&&<Modal className="cleaner-day-dialog payout-dialog" title="Cleaner payout details" onClose={()=>{setSelected(null);if(initialCleanerId)onCloseLinkedCleaner?.();}}><PayoutDetails id={selected} onChanged={data.reload}/></Modal>}
@@ -89,12 +82,11 @@ function AdminOwnerBilling(){
   const [search,setSearch]=useState('');
   const owners=data.data?.owners.filter(owner=>owner.name.toLowerCase().includes(search.trim().toLowerCase()))??[];
   return <section className="admin-payouts" aria-label="Owner billing">
-    <p>Track what owners owe Bloom for Bloom-managed cleanings and co-hosting fees. Once ACH direct debit is activated, you can charge connected owner bank accounts directly from here.</p>
     {data.loading?<Loading/>:data.error?<ErrorNotice error={data.error} retry={data.reload}/>:data.data&&<>
       <div className="payout-kpi-grid">
-        <div className={`payout-summary${data.data.totalOutstandingCents>0?' payout-summary-due':''}`}><span>Owed by owners</span><strong>{money(data.data.totalOutstandingCents)}</strong><small>Unpaid cleaning &amp; co-hosting charges</small></div>
-        <div className="payout-summary"><span>Collected to date</span><strong>{money(data.data.collectedToDateCents)}</strong><small>Settled owner payments</small></div>
-        <div className="payout-summary"><span>Owner charging</span><strong>{data.data.achEnabled?'ACH debit active':'ACH debit ready'}</strong><span className={`payout-ach-pill${data.data.achEnabled?' connected':''}`}>{data.data.achEnabled?'Autopay enabled':'Connect Stripe ACH to charge'}</span><small>Owners link checking accounts with NACHA authorization.</small></div>
+        <div className={`payout-summary${data.data.totalOutstandingCents>0?' payout-summary-due':''}`}><span>Owed by owners</span><strong>{money(data.data.totalOutstandingCents)}</strong></div>
+        <div className="payout-summary"><span>Collected to date</span><strong>{money(data.data.collectedToDateCents)}</strong></div>
+        <div className="payout-summary"><span>Owner charging</span><strong>{data.data.achEnabled?'Direct ACH':'Manual'}</strong><span className={`payout-ach-pill${data.data.achEnabled?' connected':''}`}>{data.data.achEnabled?'Autopay enabled':'ACH ready'}</span></div>
       </div>
       <div className="payout-toolbar"><label>Search owners<input type="search" placeholder="Search by owner name" value={search} onChange={event=>setSearch(event.target.value)}/></label><button className="bloom-button secondary" onClick={data.reload}>Refresh</button></div>
       <div className="payout-table-wrap"><table className="payout-table"><thead><tr><th scope="col">Owner</th><th scope="col">Balance due</th><th scope="col">Paid to date</th><th scope="col">ACH billing</th></tr></thead><tbody>{owners.map(owner=><tr key={owner.id}><th scope="row"><span className="payout-person">{owner.name}</span></th><td className={`payout-due-cell${owner.balanceDueCents>0?' has-due':''}`}>{money(owner.balanceDueCents)}</td><td>{money(owner.paidToDateCents)}</td><td><span className={`payout-ach-pill${owner.billingMethod.status==='active'?' connected':' muted'}`}>{owner.billingMethod.status==='active'?`${owner.billingMethod.bankName??'Bank'}${owner.billingMethod.bankLast4?` •••• ${owner.billingMethod.bankLast4}`:''}${owner.billingMethod.autopayEnabled?' · Autopay':''}`:'Not linked'}</span></td></tr>)}</tbody></table>{!owners.length&&<p className="payout-empty">No owner billing records yet.</p>}</div>
@@ -104,21 +96,93 @@ function AdminOwnerBilling(){
 export function OwnerBloomBilling(){
   const load=useCallback((signal:AbortSignal)=>request<OwnerBillingDetail>('/owner/billing',{signal}),[]);
   const data=useResource(load);
-  return <section className="admin-payouts" aria-label="Bloom billing">
-    <p>Charges from Bloom for Bloom-managed cleanings and co-hosting services. Private team cleanings are tracked separately under Private cleaners.</p>
-    {data.loading?<Loading/>:data.error?<ErrorNotice error={data.error} retry={data.reload}/>:data.data&&<>
-      <div className="payout-kpi-grid">
-        <div className={`payout-summary${data.data.balanceDueCents>0?' payout-summary-due':''}`}><span>Balance due to Bloom</span><strong>{money(data.data.balanceDueCents)}</strong><small>Unpaid Bloom cleaning &amp; service charges</small></div>
-        <div className="payout-summary"><span>Paid to Bloom</span><strong>{money(data.data.paidToDateCents)}</strong><small>Recorded &amp; settled payments</small></div>
-        <div className="payout-summary"><span>Payment method</span><strong>{data.data.billingMethod.status==='active'?(data.data.billingMethod.bankName??'Bank account'):'Not connected'}</strong><span className={`payout-ach-pill${data.data.billingMethod.status==='active'?' connected':''}`}>{data.data.billingMethod.status==='active'?`•••• ${data.data.billingMethod.bankLast4??''}${data.data.billingMethod.autopayEnabled?' · Autopay on':''}`:'ACH bank debit coming soon'}</span><small>Link a bank account once direct ACH billing is live.</small></div>
+  const [selectedChargeId,setSelectedChargeId]=useState<string|null>(null);
+  const selectedCharge=data.data?.charges.find(item=>item.id===selectedChargeId)??null;
+  const method=data.data?.billingMethod;
+  const connected=method?.status==='active';
+  const plan=data.data?.plan??{id:'anthurium',name:'Anthurium',status:'active'};
+  const houses=data.data?.houses??[];
+  const anthuriumIcon=<svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {/* Pointed heart-shaped spathe outline */}
+    <path d="M17.2 3.2c.2 1.2-.2 2.1-1.3 3.1C11 10 6.8 14.3 7.2 19.6c.3 3.5 3.1 5.4 6.2 4.6 1-.3 1.8-.9 2.3-1.7.6 1 1.7 1.8 3.2 1.9 3.6.3 6.3-2.5 5.9-6.6-.4-4.2-3.4-8.4-6.9-11.5-.8-.7-1-1.7-.7-3.1Z"/>
+    {/* Subtle botanical contour veins */}
+    <path d="M13.6 22.2c-2.5-.8-3.8-3.2-3.2-6.5.5-2.7 2.2-5.4 4.8-7.8" strokeWidth="0.95" opacity="0.55"/>
+    <path d="M18.4 22.3c2.4-.7 3.7-2.7 3.4-5.7-.3-2.6-1.6-5.2-3.7-7.4" strokeWidth="0.95" opacity="0.55"/>
+    {/* Angled elongated spadix rising from the notch */}
+    <path d="M15.4 20.6c-.4-.3-.5-1-.3-1.8l3.7-12.1c.3-.9 1.1-1.4 1.7-1.2.6.2.9 1 .6 1.9l-3.7 12.1c-.3.9-1.2 1.5-2 1.1Z" fill="var(--bloom-soft,#f7dde4)"/>
+    {/* Slender curving stem */}
+    <path d="M15.7 22.5c-.4 2.4-.7 5-.7 7.3"/>
+  </svg>;
+  const houseIcon=<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></svg>;
+  const bankIcon=<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M2 18h20M12 3l9 5H3l9-5Z"/></svg>;
+  return <section className="admin-payouts billing-view" aria-label="Bloom billing">
+    {data.loading?<Loading/>:data.error?<ErrorNotice error={data.error} retry={data.reload}/>:data.data&&(selectedCharge?<div className="billing-invoice-modal">
+      <BackButton onClick={()=>setSelectedChargeId(null)}>Back to invoices</BackButton>
+      <div className="payout-card-heading">
+        <div><h4>{selectedCharge.propertyName??selectedCharge.description}</h4><p>{formatDate(selectedCharge.serviceDate)} · {selectedCharge.kind==='cohosting'?'Co-hosting':selectedCharge.kind==='adjustment'?'Adjustment':'Bloom cleaning'}</p></div>
+        <span className={`payout-status ${selectedCharge.status==='paid'?'paid':selectedCharge.status==='partial'?'processing':''}`}>{selectedCharge.status==='paid'?'Paid':selectedCharge.status==='partial'?'Partial':'Unpaid'}</span>
       </div>
-      <div className="billing-method-banner">
-        <div><h3>Direct ACH bank payments</h3><p>{data.data.achEnabled?'Connect a checking account to pay Bloom invoices automatically via ACH.':'Direct ACH billing is built into the ledger and will turn on once Bloom activates bank connections.'}</p></div>
-        <button type="button" className="bloom-button secondary" disabled>{data.data.achEnabled?'Connect bank account':'ACH coming soon'}</button>
-      </div>
-      <section className="payout-section"><h3>Bloom charges</h3>{data.data.charges.length?data.data.charges.map(charge=><article className="payout-cleaning" key={charge.id}><div className="payout-card-heading"><div><h4>{charge.propertyName??charge.description}</h4><p>{formatDate(charge.serviceDate)} · {charge.kind==='cohosting'?'Co-hosting':charge.kind==='adjustment'?'Adjustment':'Bloom cleaning'} · {charge.description}</p></div><span className={`payout-status ${charge.status==='paid'?'paid':charge.status==='partial'?'processing':''}`}>{charge.status==='paid'?'Paid':charge.status==='partial'?'Partially paid':'Unpaid'}</span></div><dl className="payout-amounts"><div><dt>Charge</dt><dd>{money(charge.amountCents)}</dd></div><div><dt>Paid</dt><dd>{money(charge.paidCents)}</dd></div><div><dt>Remaining</dt><dd>{money(charge.remainingCents)}</dd></div></dl></article>):<Empty title="No Bloom charges yet">Charges for Bloom-managed cleanings and co-hosting will appear here.</Empty>}</section>
-      <section className="payout-section"><h3>Payment history</h3>{data.data.payments.length?data.data.payments.map(payment=><article className="payout-cleaning" key={payment.id}><div className="payout-card-heading"><div><h4>{money(payment.amountCents)} · {payment.method}</h4><p>{formatDate(payment.paymentDate)}{payment.rail==='ach'?' · ACH transfer':''}</p></div><span className={`payout-status ${payment.voidedAt?'review':payment.settlementStatus==='settled'?'paid':'processing'}`}>{payment.voidedAt?'Voided':payment.settlementStatus==='settled'?'Paid':'Processing'}</span></div>{payment.note&&<p className="payout-comments">{payment.note}</p>}</article>):<Empty title="No Bloom payments yet">Payments you make to Bloom will appear here with settlement status.</Empty>}</section>
-    </>}
+      {selectedCharge.propertyName&&selectedCharge.description&&<p>{selectedCharge.description}</p>}
+      <dl className="payout-amounts billing-invoice-amounts">
+        <div><dt>Total</dt><dd>{money(selectedCharge.amountCents)}</dd></div>
+        <div><dt>Paid</dt><dd>{money(selectedCharge.paidCents)}</dd></div>
+        <div><dt>Remaining</dt><dd>{money(selectedCharge.remainingCents)}</dd></div>
+      </dl>
+    </div>:<>
+      <section className="billing-plan-row" aria-label="Plan">
+        <span className="billing-plan-icon">{anthuriumIcon}</span>
+        <div className="billing-plan-meta">
+          <div className="billing-method-line">
+            <strong>{plan.name}</strong>
+            <span className="payout-ach-pill connected">Active</span>
+          </div>
+          <span className="billing-method-sub">Plan</span>
+        </div>
+        <button type="button" className="bloom-button secondary billing-compact-btn" disabled>Adjust plan</button>
+      </section>
+      <section className="billing-section" aria-label="Houses">
+        <div className="billing-section-head">
+          <h3>Houses</h3>
+          <span className="payout-ach-pill muted">{houses.length}</span>
+        </div>
+        <div className="billing-houses-card">
+          {houses.length?<ul className="billing-houses-list">{houses.map(house=><li key={house.id}><span className="billing-house-icon">{houseIcon}</span><div className="billing-house-meta"><strong>{house.address}</strong>{house.kind==='room_house'?<span>{house.roomCount} {house.roomCount===1?'room':'rooms'}</span>:house.name&&house.name!==house.address&&<span>{house.name}</span>}</div></li>)}</ul>:<p className="payout-empty">No houses assigned.</p>}
+        </div>
+      </section>
+      <section className="billing-section" aria-label="Payment">
+        <div className="billing-section-head">
+          <h3>Payment</h3>
+          <button type="button" className="bloom-button secondary billing-compact-btn" disabled={!data.data.achEnabled}>{connected?'Update':'Add payment method'}</button>
+        </div>
+        <div className="billing-payment-row">
+          <span className="billing-method-icon">{bankIcon}</span>
+          <div className="billing-method-meta">
+            <div className="billing-method-line">
+              <strong>{connected?`${method.bankName??'Bank account'}${method.bankLast4?` •••• ${method.bankLast4}`:''}`:'No payment method'}</strong>
+              <span className={`payout-ach-pill${connected?' connected':' muted'}`}>{connected?'Default':'ACH coming soon'}</span>
+            </div>
+            {connected&&method.autopayEnabled&&<span className="billing-method-sub">Autopay enabled</span>}
+          </div>
+        </div>
+      </section>
+      <section className="billing-section" aria-label="Invoices">
+        <div className="billing-section-head">
+          <h3>Invoices</h3>
+          {data.data.balanceDueCents>0&&<span className="billing-due-chip">Due {money(data.data.balanceDueCents)}</span>}
+        </div>
+        <div className="payout-table-wrap billing-invoices-wrap">
+          {data.data.charges.length?<table className="payout-table billing-invoices-table">
+            <thead><tr><th scope="col">Date</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+            <tbody>{data.data.charges.map(charge=><tr key={charge.id} onClick={()=>setSelectedChargeId(charge.id)}>
+              <td>{shortDate(charge.serviceDate)}</td>
+              <td className="billing-total-cell">{money(charge.amountCents)}</td>
+              <td><span className={`billing-status-text ${charge.status}`}>{charge.status==='paid'?'Paid':charge.status==='partial'?'Partial':'Unpaid'}</span></td>
+              <td><button type="button" className="billing-action-link" onClick={e=>{e.stopPropagation();setSelectedChargeId(charge.id);}}>View</button></td>
+            </tr>)}</tbody>
+          </table>:<p className="payout-empty">No invoices yet.</p>}
+        </div>
+      </section>
+    </>)}
   </section>;
 }
 function PayoutDetails({id,onChanged}:{id:string;onChanged:()=>void}){
@@ -139,7 +203,7 @@ function PayoutDetails({id,onChanged}:{id:string;onChanged:()=>void}){
     <header className="payout-detail-heading"><p className="payout-eyebrow">Completed cleaning earnings</p><h2>{resource.data.name}</h2><div className="payout-detail-totals"><div><span>Total due</span><strong>{money(resource.data.totalDueCents)}</strong></div><div><span>Preferred method</span><strong>{resource.data.preferredMethod??'Not set'}</strong></div><div><span>Direct deposit (ACH)</span>{bankBadge(resource.data.payoutAccount)}</div></div></header>
     <div className="payout-actions"><button className="bloom-button" disabled={payment.busy||resource.data.totalDueCents<=0} onClick={()=>confirmPayment(resource.data!)}>{payment.busy?'Confirming…':'Confirm payment made'}</button><button className="bloom-button secondary" disabled={payment.busy} onClick={()=>setMode(mode==='payment'?null:'payment')}>Edit / adjust</button><button className="bloom-button secondary" onClick={()=>setMode(mode==='preference'?null:'preference')}>Edit preferred method</button><button type="button" className="bloom-button secondary" disabled title="Direct ACH payouts activate once bank linking is enabled">Pay via ACH (soon)</button></div>
     {!!payment.error&&<ErrorNotice error={payment.error}/>} {message&&<p role="status">{message}</p>}{mode==='payment'&&<PaymentForm detail={resource.data} done={()=>reload('External payment recorded. No money was transferred by Bloom.')} cancel={()=>setMode(null)}/>}{mode==='preference'&&<PreferenceForm detail={resource.data} done={()=>reload('Preferred method saved. Past payments keep their recorded method.')} cancel={()=>setMode(null)}/>}
-    <section className="payout-section"><h3>Completed cleanings</h3><p>All time. Each cleaning keeps its finalized earnings; unfinished work is excluded.</p>{resource.data.cleanings.length?resource.data.cleanings.map(cleaning=><CleaningCard key={cleaning.id} cleanerId={id} cleaning={cleaning} paymentBusy={payment.busy} confirmPayment={()=>confirmPayment(resource.data!,cleaning)} done={()=>reload('Adjustment recorded. Original earnings are preserved.')}/>):<p>No completed cleanings yet.</p>}</section>
+    <section className="payout-section"><h3>Completed cleanings</h3>{resource.data.cleanings.length?resource.data.cleanings.map(cleaning=><CleaningCard key={cleaning.id} cleanerId={id} cleaning={cleaning} paymentBusy={payment.busy} confirmPayment={()=>confirmPayment(resource.data!,cleaning)} done={()=>reload('Adjustment recorded. Original earnings are preserved.')}/>):<p>No completed cleanings yet.</p>}</section>
     <section className="payout-section"><h3>Payment history</h3>{resource.data.payments.length?resource.data.payments.map(payment=><PaymentCard key={payment.id} cleanerId={id} payment={payment} done={()=>reload('Payment voided. Its cleaning balances are available again. Record a replacement payment if needed.')}/>):<p>No external payments recorded.</p>}</section>
   </>}</div>;
 }

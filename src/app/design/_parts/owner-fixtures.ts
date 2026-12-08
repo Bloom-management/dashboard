@@ -70,6 +70,12 @@ const ownerBilling = {
   balanceDueCents: 18500,
   paidToDateCents: 54000,
   billingMethod: { status: 'not_connected' as const, autopayEnabled: false, bankName: null, bankLast4: null },
+  plan: { id: 'anthurium' as const, name: 'Anthurium' as const, status: 'active' as const },
+  houses: [
+    { id: 'design-house', address: '1450 Brooklyn St, Detroit, MI', name: null, kind: 'room_house' as const, roomCount: 2 },
+    { id: 'design-trumbull', address: '3628 Trumbull Ave, Detroit, MI', name: trumbull.name, kind: 'entire_home' as const, roomCount: null },
+    { id: 'design-canfield', address: '512 W Canfield St, Detroit, MI', name: canfield.name, kind: 'entire_home' as const, roomCount: null },
+  ],
   charges: [
     { id: 'ch-1', kind: 'cleaning' as const, description: 'Turnover cleaning · 3628 Trumbull', serviceDate: day(-4), propertyName: trumbull.name, amountCents: 9500, paidCents: 0, remainingCents: 9500, status: 'unpaid' as const, createdAt: ago(90) },
     { id: 'ch-2', kind: 'cleaning' as const, description: 'Turnover cleaning · 512 West Canfield', serviceDate: day(-2), propertyName: canfield.name, amountCents: 9000, paidCents: 0, remainingCents: 9000, status: 'unpaid' as const, createdAt: ago(40) },

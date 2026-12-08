@@ -9,11 +9,10 @@ import card from './check-in.module.css';
 import pills from './rental-model.module.css';
 
 /**
- * A room visit whose rooms no longer need cleaning (a guest extended or cancelled) becomes a common-space cleaning of
- * the shared areas. Admins, or an owner of every room in the visit, choose the shared spaces. On a Bloom visit the
- * house's common-space price applies (admins may override it); on an owner-managed visit the owner sets the pay.
+ * A room visit can be switched to a common-space cleaning of the shared areas (whether open, held, or cancelled).
+ * Admins, or an owner of every room in the visit, choose the shared spaces. On a Bloom visit the house's
+ * common-space price applies (admins may override it); on an owner-managed visit the owner sets the pay.
  * Assigned cleaners are notified when the dialog closes.
- * Shown only on room units, and only when no room still checks out that day.
  */
 export function GeneralCleaningCard({job,admin=false,onChanged}:{job:CleanerJob;admin?:boolean;onChanged:()=>void}){
  const load=useCallback((signal:AbortSignal)=>job.houseId?request<RoomVisit>(`/jobs/${job.id}/room-visit`,{signal}):Promise.resolve(null),[job.id,job.houseId]);
@@ -28,8 +27,7 @@ export function GeneralCleaningCard({job,admin=false,onChanged}:{job:CleanerJob;
  const current=v.job;const bloom=current.management!=='private';
  const spaces=v.generalSpaces??[];
  if(current.generalCleaning)return <section className={card.window} aria-label="Common-space cleaning"><div className={card.head}><h3 style={{margin:0}}>Common-space cleaning</h3></div>{spaces.length>0&&<div className={pills.chips} role="group" aria-label="Shared spaces" style={{marginTop:14}}>{spaces.filter(space=>space.selected).map(space=><button key={space.id} type="button" aria-pressed="true" disabled>{space.label}</button>)}</div>}{bloom&&!admin?(v.hostChargeCents!=null&&<p style={{margin:'14px 0 0'}}>Charge {money(v.hostChargeCents)}</p>):<p style={{margin:'14px 0 0'}}>Cleaner pay {money(current.soloRateCents)}{bloom&&v.hostChargeCents!=null?` · Host charge ${money(v.hostChargeCents)}`:''}</p>}</section>;
- const roomsLeft=v.rooms.some(r=>r.included&&r.state!=='review')||v.rooms.some(r=>!r.included&&['pending','unresolved'].includes(r.state)&&r.date===current.checkoutDate);
- if(v.startedAt||current.status==='completed'||Date.parse(current.endAt)<=Date.now()||roomsLeft||!v.canManage)return null;
+ if(v.startedAt||current.status==='completed'||Date.parse(current.endAt)<=Date.now()||!v.canManage)return null;
  const priced=v.commonPricing??null;
  // Owners of a Bloom visit only choose spaces; Bloom's house price applies.
  const ownerOfBloom=bloom&&!admin;

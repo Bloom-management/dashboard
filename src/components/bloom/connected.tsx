@@ -13,7 +13,7 @@ function query(cursor:string|null) { return cursor?`?${new URLSearchParams({curs
 export function ConnectedHub({role,initialPropertyId}:{role:Role;initialPropertyId?:string}) {
  const {getToken}=useAuth();
  const integration=useMemo<BloomIntegration>(()=>({
-  accountControl:()=> <ProfileMenu designGallery={role==='admin'}/>,
+  accountControl:()=> <ProfileMenu designGallery={role==='admin'} billing={role==='owner'}/>,
   renameProperty:(propertyId,name,key)=>request<{id:string;name:string}>(`/properties/${encodeURIComponent(propertyId)}/rename`,{body:{name},key}),
   listCities:signal=>request<CityOption[]>('/cities',{signal}),
   getMyCityRequest:signal=>request('/city-change-requests/current',{signal}),

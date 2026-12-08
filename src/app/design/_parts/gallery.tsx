@@ -131,7 +131,7 @@ function ProfileSpecimen({ theme }: { theme: 'light' | 'dark' }) {
   return <Specimen label={`ProfileMenu · ${theme}`}>
     <div data-theme={theme} style={{ padding: 28, borderRadius: 24, background: theme === 'dark' ? '#141012' : '#FAF7F5', display: 'grid', gap: 14, justifyItems: 'end' }}>
       <span style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: '50%', overflow: 'hidden', background: theme === 'dark' ? '#3A2230' : '#FCEEF2', color: theme === 'dark' ? '#F5A3BD' : '#A8405F', fontWeight: 600, fontSize: 13 }}><ProfileAvatar name={name} imageUrl={imageUrl} className="" /></span>
-      <ProfileCardSurface name={name} email={email} imageUrl={imageUrl} appearance={appearance} onAppearance={setAppearance} onManageAccount={() => {}} onNotifications={() => {}} onSignOut={() => {}} />
+      <ProfileCardSurface name={name} email={email} imageUrl={imageUrl} appearance={appearance} onAppearance={setAppearance} onManageAccount={() => {}} onNotifications={() => {}} onBilling={() => {}} onSignOut={() => {}} />
     </div>
   </Specimen>;
 }
@@ -175,7 +175,8 @@ export function DesignGallery() {
         <div style={{ display: 'grid', gap: 40 }}>
           <PhoneAndDesktop src={ownerFrame('view=calendar')} label="Owner Calendar · Cleaner/Admin-style cleaning pills" height={900} />
           <PhoneAndDesktop src={ownerFrame('view=listings')} label="Owner Listings · top-right avatar alignment fixed" height={900} />
-          <PhoneAndDesktop src={ownerFrame('view=payouts')} label="Owner Payouts · Private cleaners + Bloom billing (ACH-ready)" height={900} />
+          <PhoneAndDesktop src={ownerFrame('view=calendar&billing=1')} label="Owner Billing · Profile menu → Billing modal (Payment + Invoices)" height={900} />
+          <PhoneAndDesktop src={ownerFrame('view=payouts')} label="Owner Payouts · Private cleaners (clean, no helper bloat)" height={900} />
           <PhoneAndDesktop src="/design/frame?screen=admin-payouts&view=payouts" label="Admin Payouts · Cleaner payouts + Owner billing (ACH-ready)" height={900} />
           <PhoneAndDesktop src="/design/frame?screen=cleaner-payouts&view=payouts" label="Cleaner Payouts · Direct deposit (ACH) & 6-month chart" height={900} />
         </div>

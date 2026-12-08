@@ -46,9 +46,14 @@ class GeneralCleaning(unittest.TestCase):
   self.assertEqual(scalar(f"select count(*) from assignments where job_id='{j}' and ended_at is null;"),'0')
   self.assertEqual(scalar(f"select end_reason from assignments where job_id='{j}';"),'withdrawn')
 
- def test_room_still_checking_out_blocks_the_switch(self):
+ def test_open_visit_with_rooms_can_switch_to_common_space(self):
   j=self.attach(0);self.attach(1);self.claim(j)
-  self.assertIn('CONFLICT',self.general(j).stderr)
+  r=self.general(j);self.assertEqual(r.returncode,0,r.stderr)
+  v=self.visit(j,self.admin)
+  self.assertTrue(v['job']['generalCleaning'])
+  self.assertEqual(v['job']['status'],'open')
+  self.assertEqual(v['rooms'],[])
+  self.assertEqual(sorted(s['scope'] for s in v['spaces']),['shared']*3)
 
  def test_cancelled_visit_is_revived_and_later_cleaners_cannot_decline(self):
   j=self.attach(0);tomorrow=scalar(f"select '{self.day}'::date+1;");self.attach(0,tomorrow)

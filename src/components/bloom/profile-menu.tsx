@@ -13,6 +13,7 @@ const icons = {
   auto: svg(<><rect x="3" y="4.5" width="18" height="12" rx="2" /><path d="M8.5 20h7M12 16.5V20" /></>, 18),
   account: svg(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="10" r="3.2" /><path d="M6.3 18.4a6.6 6.6 0 0 1 11.4 0" /></>),
   bell: svg(<path d="M18 8.5a6 6 0 0 0-12 0c0 7-3 7.5-3 9h18c0-1.5-3-2-3-9M10 21h4" />),
+  billing: svg(<><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M7 15h4" /></>),
   gallery: svg(<><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" /></>),
   signOut: svg(<><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10" /><path d="m15 8 4 4-4 4M19 12H9.5" /></>),
 };
@@ -30,12 +31,14 @@ export type ProfileCardProps = {
   name: string; email: string; imageUrl?: string | null;
   appearance?: Appearance; onAppearance?: (value: Appearance) => void;
   onManageAccount: () => void; onNotifications: () => void; onSignOut: () => void;
+  /** Owner hub: Bloom billing & invoices modal. */
+  onBilling?: () => void;
   /** Admin hub only: link to the design gallery. */
   onDesignGallery?: () => void;
 };
 
 /** Account card: identity, optional appearance switch, account actions and sign out. */
-export function ProfileCard({ name, email, imageUrl, appearance, onAppearance, onManageAccount, onNotifications, onSignOut, onDesignGallery }: ProfileCardProps) {
+export function ProfileCard({ name, email, imageUrl, appearance, onAppearance, onManageAccount, onNotifications, onBilling, onSignOut, onDesignGallery }: ProfileCardProps) {
   return <>
     <div className={styles.identity}>
       <ProfileAvatar name={name} imageUrl={imageUrl} className={styles.avatar} />
@@ -52,6 +55,7 @@ export function ProfileCard({ name, email, imageUrl, appearance, onAppearance, o
     <div className={styles.actions}>
       <button type="button" className={styles.item} onClick={onManageAccount}>{icons.account}Manage account</button>
       <button type="button" className={styles.item} onClick={onNotifications}>{icons.bell}Notifications</button>
+      {onBilling && <button type="button" className={styles.item} onClick={onBilling}>{icons.billing}Billing</button>}
       {onDesignGallery && <button type="button" className={styles.item} onClick={onDesignGallery}>{icons.gallery}Design gallery</button>}
     </div>
     <hr className={styles.divider} />
@@ -68,7 +72,7 @@ export function ProfileCardSurface(props: ProfileCardProps) {
 }
 
 /** Header account control: avatar trigger opening the Bloom profile card. Clerk supplies identity and actions. */
-export function ProfileMenu({ designGallery = false }: { designGallery?: boolean }) {
+export function ProfileMenu({ designGallery = false, billing = false }: { designGallery?: boolean; billing?: boolean }) {
   const { user } = useUser();
   const clerk = useClerk();
   const [open, setOpen] = useState(false);
@@ -92,6 +96,7 @@ export function ProfileMenu({ designGallery = false }: { designGallery?: boolean
           appearance={appearance} onAppearance={value => { setChoice(value); setAppearance(value); }}
           onManageAccount={() => { setOpen(false); clerk.openUserProfile(); }}
           onNotifications={() => { setOpen(false); window.dispatchEvent(new Event('bloom:notification-settings')); }}
+          onBilling={billing ? () => { setOpen(false); window.dispatchEvent(new Event('bloom:owner-billing')); } : undefined}
           onSignOut={() => { setOpen(false); void clerk.signOut({ redirectUrl: '/sign-in' }); }}
           onDesignGallery={designGallery ? () => { setOpen(false); window.location.assign('/design'); } : undefined} />
       </Popover.Popup>
