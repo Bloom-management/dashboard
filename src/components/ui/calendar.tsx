@@ -1,7 +1,7 @@
 'use client';
 
 import { DayPicker, type DayProps } from 'react-day-picker';
-import type { ComponentProps, ReactNode } from 'react';
+import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
 import styles from './calendar.module.css';
 import { todayIn } from '../bloom/dates';
 
@@ -25,17 +25,37 @@ export function Calendar({ className, classNames, ...props }: ComponentProps<typ
     {...props} />;
 }
 
+type BookingDayCtx = {
+  today: string;
+  onDaySelect?: (date: string) => void;
+  dayLabel: string;
+  dayMinHeight?: (date: string) => number;
+  dayClassName?: (date: string) => string;
+  dayOverlay?: (date: string) => ReactNode;
+  renderDay: (date: string) => ReactNode;
+};
+
+const BookingDayContext = createContext<BookingDayCtx | null>(null);
+
+// Module-level Day component so state updates never unmount/remount calendar cells.
+function BookingDay({ day, modifiers, ...props }: DayProps) {
+  const ctx = useContext(BookingDayContext);
+  const value = calendarValue(day.date);
+  if (!ctx) return <td {...props} />;
+  const { today, onDaySelect, dayLabel, dayMinHeight, dayClassName, dayOverlay, renderDay } = ctx;
+  return <td {...props} data-current-date={value === today || undefined}><div style={dayMinHeight?{minHeight:dayMinHeight(value)}:undefined} className={`${styles.bookingCell} ${onDaySelect?styles.selectableCell:''} ${!modifiers.outside&&dayClassName?dayClassName(value):''}`}>
+    {onDaySelect&&!modifiers.outside&&<button type="button" className={styles.dayExpand} data-calendar-date={value} aria-label={`View ${dayLabel} for ${value}`} onClick={()=>onDaySelect(value)}/>}
+    <span className={`${styles.dateNumber} ${value === today ? styles.currentDate : ''}`} aria-current={value === today ? 'date' : undefined}>{day.date.getUTCDate()}</span>
+    {!modifiers.outside && <div className={styles.events}>{renderDay(value)}</div>}
+    {!modifiers.outside && dayOverlay?.(value)}
+  </div></td>;
+}
+
+const BOOKING_COMPONENTS = { Day: BookingDay };
+
 export function BookingCalendar({ month, today = todayIn('America/Detroit'), children, connected = false, onDaySelect, dayLabel = "jobs", dayMinHeight, dayClassName, dayOverlay }: { month: string; today?: string; connected?: boolean; dayLabel?: string; dayMinHeight?: (date:string)=>number; /** Extra class on an in-month cell. */ dayClassName?: (date:string)=>string; /** Content layered over an in-month cell, outside its event list. */ dayOverlay?: (date:string)=>ReactNode; onDaySelect?: (date:string)=>void; children: (date: string) => ReactNode }) {
-  // Stable cell sizing and a scrollable event area keep long names from resizing columns.
-  function BookingDay({ day, modifiers, ...props }: DayProps) {
-    const value = calendarValue(day.date);
-    return <td {...props} data-current-date={value === today || undefined}><div style={dayMinHeight?{minHeight:dayMinHeight(value)}:undefined} className={`${styles.bookingCell} ${onDaySelect?styles.selectableCell:''} ${!modifiers.outside&&dayClassName?dayClassName(value):''}`}>
-      {onDaySelect&&!modifiers.outside&&<button type="button" className={styles.dayExpand} data-calendar-date={value} aria-label={`View ${dayLabel} for ${value}`} onClick={()=>onDaySelect(value)}/>}
-      <span className={`${styles.dateNumber} ${value === today ? styles.currentDate : ''}`} aria-current={value === today ? 'date' : undefined}>{day.date.getUTCDate()}</span>
-      {!modifiers.outside && <div className={styles.events}>{children(value)}</div>}
-      {!modifiers.outside && dayOverlay?.(value)}
-    </div></td>;
-  }
-  return <Calendar month={calendarDate(month)} today={today ? calendarDate(today) : undefined} disableNavigation hideNavigation
-    className={`${styles.bookings} ${connected ? styles.connected : ''}`} classNames={{ month_caption: styles.hidden }} components={{ Day: BookingDay }} />;
+  return <BookingDayContext.Provider value={{ today, onDaySelect, dayLabel, dayMinHeight, dayClassName, dayOverlay, renderDay: children }}>
+    <Calendar month={calendarDate(month)} today={today ? calendarDate(today) : undefined} disableNavigation hideNavigation
+      className={`${styles.bookings} ${connected ? styles.connected : ''}`} classNames={{ month_caption: styles.hidden }} components={BOOKING_COMPONENTS} />
+  </BookingDayContext.Provider>;
 }

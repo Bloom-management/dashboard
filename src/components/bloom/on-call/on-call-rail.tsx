@@ -165,14 +165,15 @@ export function DayOnCallToggle({off, onToggle, label}: {off: boolean; onToggle:
  * What a day cell shows while on-call view is open — render this INSTEAD of the
  * property job pills. Without `onToggleDay` (phone) the bell toggle is omitted.
  */
-export function OnCallDayCell({week, dayIndex, me, isPast, onToggleDay, dayLabel, max = 3}: {
+export function OnCallDayCell({week, dayIndex, me, isPast, max = 3, jobCount = 0}: {
   max?: number;
   week: OnCallWeek;
   dayIndex: number;
   me: Person;
   isPast: boolean;
   onToggleDay?: () => void;
-  dayLabel: string;
+  dayLabel?: string;
+  jobCount?: number;
 }) {
   if (isPast) return null;
   const mine = week.youIn;
@@ -180,7 +181,12 @@ export function OnCallDayCell({week, dayIndex, me, isPast, onToggleDay, dayLabel
   const others = week.days[dayIndex] ?? [];
   return (
     <>
-      {mine && onToggleDay && <DayOnCallToggle off={off} onToggle={onToggleDay} label={dayLabel}/>}
+      {jobCount > 0 && (
+        <span className="ocr-job-count" aria-label={`${jobCount} ${jobCount === 1 ? 'cleaning' : 'cleanings'}`}>
+          <Icon name="house" size={13}/>
+          <span>{jobCount > 9 ? '9+' : jobCount}</span>
+        </span>
+      )}
       <div className="ocr-cell-roster">
         {others.length || (mine && !off) ? (
           <AvatarStack people={others} me={mine && !off ? me : undefined} max={max}/>

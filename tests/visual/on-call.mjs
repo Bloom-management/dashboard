@@ -39,12 +39,21 @@ try{
   assert.equal(await leave.getAttribute('aria-pressed'),'true');
   assert(await page.locator('.ocr-cell--on').count()>0);
   assert(await page.locator('.ocr-av.is-me').count()>0,'My ringed avatar appears on my on-call days');
-  const dayToggle=page.getByRole('button',{name:/^Mark .+ off$/}).first();const dayName=(await dayToggle.getAttribute('aria-label')).replace(/^Mark | off$/g,'');
-  await dayToggle.click();
-  await page.getByRole('button',{name:`Mark ${dayName} available`}).waitFor();
-  assert(await page.locator('.ocr-cell--off').count()===1);
-  const bell=await page.locator('.ocr-day').first().evaluate(el=>{const b=el.getBoundingClientRect(),i=el.querySelector('svg').getBoundingClientRect();return Math.abs((b.left+b.width/2)-(i.left+i.width/2))<1&&Math.abs((b.top+b.height/2)-(i.top+i.height/2))<1;});
-  assert(bell,'Day bell icon is centred in its circle');
+  assert.equal(await page.locator('.ocr-day').count(),0,'Day bell toggle is removed; clicking the cell toggles the date directly');
+  const firstOnCell=page.locator('td:has(> .ocr-cell--on) button[data-calendar-date]').first();
+  await firstOnCell.click();
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator('.ocr-cell--off').count(),1,'Clicking an on-call cell marks just that day off');
+  // Clicking a single date cell in an off week selects ONLY that one date without opening day details or remounting cells.
+  const singleOffCell=page.locator('td:not(:has(> .ocr-cell--on)):not(:has(> .ocr-cell--off)):has(.ocr-nobody) button[data-calendar-date]').last();
+  const targetDate=await singleOffCell.getAttribute('data-calendar-date');
+  await page.evaluate(d=>{window.__clickedTd=document.querySelector(`button[data-calendar-date="${d}"]`)?.closest('td');},targetDate);
+  await singleOffCell.click();
+  await page.waitForTimeout(150);
+  const sameTd=await page.evaluate(d=>window.__clickedTd===document.querySelector(`button[data-calendar-date="${d}"]`)?.closest('td'),targetDate);
+  assert.equal(sameTd,true,'Clicking a day cell must update in place without remounting the td');
+  assert.equal(await page.getByRole('dialog').count(),0,'Clicking a day cell in backup mode must not open day details');
+  assert.equal(await page.locator('.ocr-cell--on').count(),7,'Selecting a single date in an off week adds exactly 1 on-call day');
   await page.waitForTimeout(400);await page.screenshot({path:`${out}/desktop-open${dark?'-dark':''}.png`});
   await page.getByRole('button',{name:'Hide on-call weeks'}).click();await page.waitForTimeout(450);
   assert(await page.locator('.ocr-grid .day-pill').count()>0,'Pills return when the drawer closes');

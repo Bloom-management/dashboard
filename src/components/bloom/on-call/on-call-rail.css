@@ -103,16 +103,25 @@
 .bloom-cleaner .ocr-day.is-off { background: transparent; border-color: var(--border); color: var(--ink-3); }
 .bloom-cleaner .ocr-day:focus-visible { outline: 2px solid var(--pink-ink); outline-offset: 2px; }
 
+/* Day job count inside an on-call cell (house icon + number of cleanings that day, capped at 9+) */
+.ocr-job-count {
+  position: absolute; left: 10px; top: 13px; z-index: 1;
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+  color: var(--ink); pointer-events: none;
+}
+.ocr-job-count svg { width: 13px; height: 13px; color: var(--ink-2); flex-shrink: 0; }
+.oc-mobile-grid .ocr-job-count { left: 5px; top: 6px; gap: 0; }
+.oc-mobile-grid .ocr-job-count > span { display: none; }
+.oc-mobile-grid .ocr-job-count svg { width: 11px; height: 11px; }
+
 /* Closed view: lifebuoy by the date on my on-call days; the cell keeps its normal fill. */
 .ocr-mark { position: absolute; left: 10px; top: 14px; z-index: 1; display: grid; place-items: center; line-height: 0; color: var(--ink-2); pointer-events: none; }
 .oc-mobile-grid .ocr-mark { left: 5px; top: 6px; }
 .oc-mobile-grid .ocr-mark svg { width: 12px; height: 12px; }
 
 /* Calendar cell states (onCallCellClass, applied to the booking cell) */
-.ocr-cell--on  { background: color-mix(in srgb, var(--pink-tint) 45%, var(--surface)); box-shadow: inset 0 0 0 1px var(--pink-border); }
-.ocr-cell--off {
-  background: repeating-linear-gradient(135deg, var(--surface) 0 6px, var(--surface-inset) 6px 12px);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
+.ocr-cell--on  { border-radius: inherit; background: color-mix(in srgb, var(--pink-tint) 45%, var(--surface)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--calendar-accent, var(--pink)) 55%, transparent); }
+.ocr-cell--off { border-radius: inherit; }
 /* Keep today's ring visible on a tinted cell. */
 [data-current-date] > .ocr-cell--on, [data-current-date] > .ocr-cell--off { box-shadow: inset 0 0 0 2px var(--calendar-accent, var(--pink)); }
