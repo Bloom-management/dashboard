@@ -78,6 +78,32 @@ function UpcomingAvatars({job}:{job:CleanerJob}){
   return <div className="up-avatars">{Array.from({length:job.capacity??2},(_,index)=>index).map(slot => <span className="open-circle bloom-slot" key={slot}>{slot<job.activeCleanerCount ? <CleanerAvatar name={team.data?.[slot]?.displayName??'Cleaner'} url={team.data?.[slot]?.avatarUrl}/> : <Icon name="plus" size={22}/>}</span>)}</div>;
 }
 
+function backupInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase() : (parts[0] ?? '?').slice(0, 2).toUpperCase();
+}
+function ClaimBackupBar({ backup }: { backup: { id: string; name: string } }) {
+  const firstName = backup.name.trim().split(/\s+/)[0] || backup.name;
+  return (
+    <div className="claim-backup-bar">
+      <span className="claim-backup-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 3 5 6v6c0 5 3.2 8.2 7 9.5 3.8-1.3 7-4.5 7-9.5V6l-7-3Z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </span>
+      <span className="claim-backup-copy">
+        <strong>Backup on call</strong>
+        <span>Covers this clean if no one claims</span>
+      </span>
+      <span className="claim-backup-person" title={backup.name}>
+        <span className="claim-backup-initials" aria-hidden="true">{backupInitials(backup.name)}</span>
+        <span className="claim-backup-name">{firstName}</span>
+      </span>
+    </div>
+  );
+}
+
 export function JobDetail(props:{job:CleanerJob;user:SessionUser;integration:BloomIntegration;onClose:()=>void;onUpdate:(job:CleanerJob)=>void;refresh:()=>void}){
  // Admins see exactly what cleaners see here; they manage room visits from the Admin hub.
  return props.job.houseId&&props.job.myAssignmentId?<RoomVisitDialog {...props} cleanerView/>:<LegacyJobDetail {...props}/>;
@@ -139,6 +165,7 @@ function LegacyJobDetail({ job, user, integration, onClose, onUpdate, refresh }:
   return <Modal className="detail-card job-detail-compact bloom-job-frame bloom-job-surface" title={`${job.propertyName} cleaning details`} onClose={onClose}><FitDialogContent fill><div className="detail-hero"><div className="detail-date">{formatDate(job.checkoutDate)}</div><div className="assign-row">{Array.from({length:job.capacity??2},(_,index)=>index).map(index => <div className="assign-slot" key={index}>{index < job.activeCleanerCount ? <span className="open-circle bloom-slot"><CleanerAvatar name={team.data?.[index]?.displayName??'Cleaner'} url={team.data?.[index]?.avatarUrl}/></span> : <button className="join-btn" disabled={!canClaim || !!busy} onClick={() => act('claim')} aria-label={`Claim open cleaning slot ${index + 1}`}><Icon name="plus" size={26} /></button>}<span className="assign-name">{index < job.activeCleanerCount ? (team.data?.[index]?.displayName ?? (job.activeCleanerCount===1&&job.myAssignmentId?user.displayName:'Cleaner')) : 'Open slot'}</span></div>)}</div><h2 className="detail-headline">{job.propertyName}</h2><div className="fill-chip">{job.activeCleanerCount}/{job.capacity??2} cleaners · {job.status}</div></div>
     <div className="detail-body"><p>{job.management==='private'?'Your cleaning team':'Bloom Cleaning'} · Paid by {job.payerName??'Bloom'}</p>
       <CleaningWindow job={job}/>
+      {job.management!=='private'&&job.status==='open'&&job.nextBackup&&<ClaimBackupBar backup={job.nextBackup}/>}
       <nav className="bloom-job-sections" aria-label="Cleaning information">{(['Access info','Supplies','Maintenance'] as const).map(label=><button type="button" className={label==='Access info'?'pill-row':'bloom-section-folder'} key={label} data-cleaning-section={label} onClick={()=>{screenTrigger.current=label;setDetailScreen(label);}}>{label==='Access info'?<><span className="row-head">Access info</span><span className="pill-cta">View access info <Icon name="right"/></span></>:<>{label==='Supplies'?<SupplyPreview jobId={job.id}/>:<MaintenancePreview/>}<span className="row-head">{label}</span></>}</button>)}</nav>
       <div className="payout"><div className="row-head">{job.status === 'completed' ? 'Completed cleaning' : 'Provisional cleaning rate'}</div>{job.management==='private'?<div className="payout-tiles payout-tiles-single"><div className="payout-tile">{job.myAgreedPayCents!=null?<><div className="pt-amount">{money(job.myAgreedPayCents)}</div><div className="pt-label">Your amount</div><div className="pt-sub">agreed with your team</div></>:<><div className="pt-amount">{money(job.soloRateCents)}</div><div className="pt-label">Team total</div><div className="pt-sub">split among participants at completion</div></>}</div></div>:job.myCompletedPayCents !== null ? <div className="pt-amount">{money(job.myCompletedPayCents)}</div> : <><div className="payout-tiles"><div className="payout-tile"><div className="pt-amount">{money(job.soloRateCents)}</div><div className="pt-label">Solo</div><div className="pt-sub">one cleaner</div></div><div className="payout-tile"><div className="pt-amount">{money(job.sharedRateCents)}</div><div className="pt-label">Together</div><div className="pt-sub">per cleaner, when two</div></div></div><p className="payout-note">Provisional until completion. The second slot remains available.</p></>}</div>
       {job.myAssignmentId && <Photos key={`${job.id}-${job.myAssignmentId}`} job={job} user={user} integration={integration} onCoverage={setCoverage} />}

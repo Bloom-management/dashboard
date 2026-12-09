@@ -83,6 +83,10 @@
   color-scheme: dark;
 }
 
+html, body {
+  background: var(--bg);
+}
+
 /* No prefers-color-scheme block: Bloom's ThemeController (src/components/theme) resolves
    Light / Dark / Auto and sets data-theme="dark" itself, and removes the attribute for light.
    Following the OS here would turn tokens dark for people who chose Light on a dark device. */

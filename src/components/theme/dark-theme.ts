@@ -277,6 +277,21 @@ function build(doc: Document) {
     `${ROOT} .bloom-cleaner .cleaner-day-jobs li:is(:hover,:focus-within,.selected){border-color:#F29BB7;background:#262024}`,
     `${ROOT} .bloom-cleaner .cleaner-day-jobs li > button.cleaner-day-link{background:#1D181B;color:#F6EFF1;border-color:#6E6268}`,
     `${ROOT} .bloom-cleaner .cleaner-day-jobs li > button.cleaner-day-link:hover{border-color:#F29BB7}`,
+    // Provisional cleaning rate card: rich Bloom dark plum in dark mode (not a flipped bright white card).
+    `${ROOT} .bloom-cleaner .payout{background:#2F1C26;border:1px solid #6B3A50;color:#F6EFF1}`,
+    `${ROOT} .bloom-cleaner .payout .row-head{color:#F5A3BD}`,
+    `${ROOT} .bloom-cleaner .payout-tile{background:rgba(20,16,18,0.42);border-color:rgba(242,155,183,0.18)}`,
+    `${ROOT} .bloom-cleaner .pt-amount{color:#F6EFF1}`,
+    `${ROOT} .bloom-cleaner .pt-label{color:#EADCE2}`,
+    `${ROOT} .bloom-cleaner .pt-sub,${ROOT} .bloom-cleaner .payout-note{color:#C2B6BB}`,
+    // Inline backup bar inside the Claim card.
+    `${ROOT} .bloom-cleaner .claim-backup-bar{background:#1D181B;border-color:#352D31}`,
+    `${ROOT} .bloom-cleaner .claim-backup-icon{color:#F29BB7}`,
+    `${ROOT} .bloom-cleaner .claim-backup-copy strong,${ROOT} .bloom-cleaner .claim-backup-name{color:#F6EFF1}`,
+    `${ROOT} .bloom-cleaner .claim-backup-copy span{color:#968A90}`,
+    `${ROOT} .bloom-cleaner .claim-backup-initials{background:#3A2230;color:#F5A3BD}`,
+    // Mobile feathered header: match dark canvas gradient so scrolled content glides seamlessly underneath.
+    `@media (max-width:600px){${ROOT} :is(.bloom-cleaner,.bloom-owner).app > .topbar.bloom-compact-header,${ROOT} .cleaner-hub:has(.phone-months) > .topbar.bloom-compact-header{background:transparent;border-bottom:0}${ROOT} :is(.bloom-cleaner,.bloom-owner).app > .topbar.bloom-compact-header::before,${ROOT} .cleaner-hub:has(.phone-months) > .topbar.bloom-compact-header::before{background:linear-gradient(to bottom,rgba(20,16,18,0.96) 0%,rgba(20,16,18,0.82) 62%,rgba(20,16,18,0) 100%)}}`,
   ].join('\n'));
   // SVG icons: dark colours written as fill/stroke attributes (not CSS) turn white. Logos keep their colours.
   out.push(svgAttributeRules(doc));
