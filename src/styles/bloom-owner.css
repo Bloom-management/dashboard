@@ -836,7 +836,8 @@
 
 .bloom-owner .owner-property-select { position:absolute; inset:0; border:0; background:transparent; border-radius:var(--r-lg); cursor:pointer; }
 .bloom-owner .owner-property-select:focus-visible { outline:2px solid var(--bloom); outline-offset:3px; }
-.bloom-owner .owner-property-title { display:block; min-width:0; line-height:1.5; }
+.bloom-owner .owner-property-title { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; min-width:0; line-height:1.45; }
+.bloom-owner .owner-property-title-text { min-width:0; overflow-wrap:anywhere; }
 .bloom-owner .owner-property-title strong { display:inline; }
 .bloom-owner .owner-property-title .property-name-edit { vertical-align:middle; margin-left:4px; }
 .property-name-edit { position:relative; flex:none; display:inline-grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:50%; background:transparent; color:#aaa59b; cursor:pointer; }

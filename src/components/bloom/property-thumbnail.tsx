@@ -7,17 +7,20 @@ function changed(id:string){
  window.dispatchEvent(new CustomEvent('bloom:property-cover',{detail:id}));
  try{localStorage.setItem('bloom:property-cover',JSON.stringify({id,at:Date.now()}));}catch{}
 }
-function useCover(id:string){
+function useCover(id:string,refreshOnFocus=false){
  const load=useCallback((signal:AbortSignal)=>request<PropertyCover>('/properties/'+id+'/airbnb',{signal}),[id]);
  const data=useResource(load,true);
  useEffect(()=>{
   const local=(event:Event)=>{if((event as CustomEvent).detail===id)data.reload();};
-  const storage=(event:StorageEvent)=>{if(event.key==='bloom:property-cover')data.reload();};
-  const focus=()=>data.reload();
-  window.addEventListener('bloom:property-cover',local);window.addEventListener('storage',storage);window.addEventListener('focus',focus);
-  const timer=setInterval(()=>{if(document.visibilityState==='visible')data.reload();},60000);
-  return()=>{window.removeEventListener('bloom:property-cover',local);window.removeEventListener('storage',storage);window.removeEventListener('focus',focus);clearInterval(timer);};
- },[id,data.reload]);return data;
+  const storage=(event:StorageEvent)=>{
+   if(event.key!=='bloom:property-cover')return;
+   try{const payload=event.newValue?JSON.parse(event.newValue) as {id?:string}:null;if(!payload?.id||payload.id===id)data.reload();}catch{data.reload();}
+  };
+  const focus=()=>{if(document.visibilityState==='visible')data.reload();};
+  window.addEventListener('bloom:property-cover',local);window.addEventListener('storage',storage);
+  if(refreshOnFocus)window.addEventListener('focus',focus);
+  return()=>{window.removeEventListener('bloom:property-cover',local);window.removeEventListener('storage',storage);if(refreshOnFocus)window.removeEventListener('focus',focus);};
+ },[id,refreshOnFocus,data.reload]);return data;
 }
 function ThumbnailImage({src,fill,fallback=<Icon name="pin"/>}:{src:string;fill?:boolean;fallback?:ReactNode}){
  const [failed,setFailed]=useState(false);
@@ -37,7 +40,7 @@ export function AirbnbListingUrlField({value,onChange,label='Airbnb listing URL'
 /** Tells every cover consumer (cards, Settings, Drafts) that a property's cover changed. */
 export const announceCoverChange=changed;
 export function PropertyThumbnailSettings({id}:{id:string}){
- const data=useCover(id);
+ const data=useCover(id,true);
  return <section className="bloom-admin-card"><h3>Airbnb listing and cover photo</h3>
  {data.loading&&!data.data?<Loading/>:data.error?<ErrorNotice error={data.error} retry={data.reload}/>:data.data?.canEdit?<CoverForm key={id+':'+data.data.revision} id={id} value={data.data} reload={data.reload}/>:<p>You don’t have permission to edit this property.</p>}
  </section>;

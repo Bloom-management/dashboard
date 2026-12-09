@@ -8,7 +8,7 @@ import { DialogClose } from './dialog-close';
 import { lockDialogScroll } from './dialog-scroll';
 import { useRouter } from 'next/navigation';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import { createContext, startTransition, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import type { InlineChange, Role, SessionUser } from '../../contracts';
 import { api, ApiError } from './api';
 import { shiftMonth, todayIn } from './dates';
@@ -21,7 +21,7 @@ import { BloomSessionRecovery } from './sign-in-layout';
 export function useResource<T>(loader: (signal: AbortSignal) => Promise<T>, preserveWhileChecking = false) {
   const [state, setState] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: true });
   const [revision, setRevision] = useState(0);
-  const reload = useCallback(() => setRevision(value => value + 1), []);
+  const reload = useCallback(() => startTransition(() => setRevision(value => value + 1)), []);
   useEffect(() => {
     const controller = new AbortController();
     setState(previous => preserveWhileChecking && previous.data !== undefined ? previous : { loading: true });

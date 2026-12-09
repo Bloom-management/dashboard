@@ -75,7 +75,8 @@
 .bloom-admin-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 22px; }
 .bloom-admin-card { padding: 24px; margin: 18px 0; background: var(--card); border-radius: var(--r-xl); box-shadow: var(--shadow-sm); }
 .bloom-admin-card h3 { margin: 0 0 12px; }
-.bloom-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.bloom-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+nav.bloom-actions > span[role="status"] { font-size: 14px; color: var(--muted, #777366); padding: 0 4px; }
 @media (max-width: 760px) {
   :is(.bloom-cleaner, .bloom-owner) .bloom-dialog { max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
   :is(.bloom-cleaner, .bloom-owner) .day-pill, :is(.bloom-cleaner, .bloom-owner) .o-pill { min-height: 44px; }
@@ -369,6 +370,7 @@ dialog.cleaner-city-dialog { width:min(480px,calc(100vw - 24px)); border-radius:
 .maintenance-report-card textarea { resize:none; }
 /* Property co-owner identity and invitation controls. */
 .property-card-footer { display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%; }
+:is(.bloom-owner,.bloom-cleaner) .property-card-footer .property-card-location { color:var(--muted,#7a7466);font-size:13px;font-weight:400;line-height:1.4;white-space:nowrap; }
 .property-avatars { display:inline-flex;align-items:center;flex-shrink:0;gap:0; }
 .property-avatars > .property-avatar + .property-avatar { margin-left:-9px; }
 .property-avatar { display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#efece3;border:2px solid white;overflow:hidden;color:#2d2a1f;font-size:13px; }
