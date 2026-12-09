@@ -2,9 +2,11 @@ import type {CleaningManagement} from './cleaning-teams';
 import type {CleanerJob} from './index';
 export type CalendarAddProperty = {
  id:string;name:string;timezone:string;defaultStartTime:string;defaultEndTime:string;
+ houseId?:string|null;houseName?:string|null;houseAddress?:string|null;
+ commonPricing?:{hostCents:number;poolCents:number|null}|null;
  management:CleaningManagement;bloomApproved:boolean;bloomAvailable:boolean;bloomRequestStatus:string;
  payerName:string;privatePayerName:string|null;canEditPrivateCompensation:boolean;canAssignBloom:boolean;
- capacity:number;totalCents:number;soloRateCents:number;sharedRateCents:number;
+ capacity:number;totalCents:number;soloRateCents:number|null;sharedRateCents:number|null;
  bloomCleaners:{id:string;name:string}[];
  teamMembers:{id:string;name:string;defaultAssigned:boolean;individualAmountCents:number|null}[];
 };
@@ -23,7 +25,7 @@ export type CalendarAddAvailability={propertyId:string;timezone:string;from:stri
  /** A booking with an existing open checkout cleaning must explicitly reuse that ID/version. */
  checkoutResolutions:('create'|'reuse'|'additional')[];
 };
-export type CalendarAddCleaningInput={kind:'cleaning';propertyId:string;action:'create'|'move';date:string;
+export type CalendarAddCleaningInput={kind:'cleaning';cleaningScope?:'unit'|'common_area';propertyId:string;action:'create'|'move';date:string;
  startTime:string;endTime:string;comments:string;management:CleaningManagement;capacity:number;totalCents:number;
  cleaners:{id:string;individualAmountCents:number|null}[];
  existingCleaningId?:string;expectedVersion?:number;reviewToken?:string;additionalAcknowledged?:boolean;inStayAcknowledged:boolean;assignedImpactAcknowledged:boolean;
