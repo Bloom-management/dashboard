@@ -419,9 +419,10 @@
 .bloom-cleaner .claim-backup-copy span { font-size: 12px; color: var(--ink-3, #7a7466); line-height: 1.3; }
 .bloom-cleaner .claim-backup-person { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .bloom-cleaner .claim-backup-initials {
-  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; overflow: hidden;
   background: #f8e1e6; color: #a94e63; font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
 }
+.bloom-cleaner .claim-backup-avatar { width: 100%; height: 100%; object-fit: cover; display: block; }
 .bloom-cleaner .claim-backup-name { font-size: 13.5px; font-weight: 600; color: var(--ink, #2d2a1f); white-space: nowrap; }
 [data-theme="dark"] .bloom-cleaner .claim-backup-bar { background: #1c191a; border-color: #2e2829; }
 [data-theme="dark"] .bloom-cleaner .claim-backup-icon { color: #f29bae; }

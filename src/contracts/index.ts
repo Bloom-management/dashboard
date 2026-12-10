@@ -36,7 +36,7 @@ export type CleanerJob = { houseId?:string|null;scopeRevision?:number;roomIdenti
   /** An on-call backup is free for this cleaning, so it can be passed on up to two hours before start. */
   backupAvailable?: boolean;
   /** Next eligible on-call backup cleaner in queue for this open Bloom cleaning. */
-  nextBackup?: { id: string; name: string } | null;
+  nextBackup?: { id: string; name: string; avatarUrl?: string | null } | null;
   canDecline?: boolean;
   jobInstructions?: string;
   changes: InlineChange[];

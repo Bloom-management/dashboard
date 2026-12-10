@@ -23,6 +23,10 @@ test('check-in label is property-local and relative to today', () => {
 
 test('claim card tile and info note show check-in or none booked', () => {
   assert.match(renderToStaticMarkup(<CheckInTile job={job(null)} />), /None.*scheduled/);
+  const futureTile = renderToStaticMarkup(<CheckInTile job={job('2026-11-25T21:00:00Z')} />);
+  assert.match(futureTile, /4:00/);
+  assert.match(futureTile, /PM/);
+  assert.doesNotMatch(futureTile, /None.*scheduled/);
   assert.match(renderToStaticMarkup(<CheckInNote job={job('2026-11-18T21:00:00Z')} now={noon40} />), /Guest check-in.*4:00 PM/);
 });
 
@@ -38,7 +42,7 @@ test('tile tone follows how close an unstarted cleaning is to check-in', () => {
   const at = (iso: string) => Date.parse(iso);
   const fourPm = job('2026-11-18T21:00:00Z');
   assert.equal(checkInTone(job(null), noon40), 'none');
-  assert.equal(checkInTone(job('2026-11-25T21:00:00Z'), noon40), 'none');
+  assert.equal(checkInTone(job('2026-11-25T21:00:00Z'), noon40), 'calm');
   assert.equal(checkInTone(fourPm, at('2026-11-18T19:30:00Z')), 'urgent');
   assert.equal(checkInTone(fourPm, at('2026-11-18T15:00:00Z')), 'soon');
   assert.equal(checkInTone(job('2026-11-19T21:00:00Z'), at('2026-11-18T15:00:00Z')), 'calm');

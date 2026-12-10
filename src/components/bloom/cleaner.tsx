@@ -82,7 +82,7 @@ function backupInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase() : (parts[0] ?? '?').slice(0, 2).toUpperCase();
 }
-function ClaimBackupBar({ backup }: { backup: { id: string; name: string } }) {
+function ClaimBackupBar({ backup }: { backup: { id: string; name: string; avatarUrl?: string | null } }) {
   const firstName = backup.name.trim().split(/\s+/)[0] || backup.name;
   return (
     <div className="claim-backup-bar">
@@ -97,7 +97,9 @@ function ClaimBackupBar({ backup }: { backup: { id: string; name: string } }) {
         <span>Covers this clean if no one claims</span>
       </span>
       <span className="claim-backup-person" title={backup.name}>
-        <span className="claim-backup-initials" aria-hidden="true">{backupInitials(backup.name)}</span>
+        <span className="claim-backup-initials" aria-hidden="true">
+          {backup.avatarUrl ? <img src={backup.avatarUrl} alt="" className="claim-backup-avatar"/> : backupInitials(backup.name)}
+        </span>
         <span className="claim-backup-name">{firstName}</span>
       </span>
     </div>

@@ -30,10 +30,10 @@ function useNow(intervalMs=30000){
 const HOUR=3600000;
 export type CheckInTone='none'|'calm'|'soon'|'urgent';
 
-/** Tile urgency: only today/tomorrow check-ins show; colour warms as an unstarted cleaning nears check-in. */
+/** Tile urgency: calm for any scheduled check-in, warming as an unstarted cleaning nears check-in. */
 export function checkInTone(job:CleanerJob,now:number):CheckInTone{
  const label=checkInLabel(job,now);
- if(!label||(label.day!=='today'&&label.day!=='tomorrow'))return 'none';
+ if(!label)return 'none';
  const left=Date.parse(job.checkInAt!)-now;
  if(job.started||job.status!=='open'||left<=0)return 'calm';
  return left<=3*HOUR?'urgent':left<=8*HOUR?'soon':'calm';
@@ -44,7 +44,7 @@ export function CheckInTile({job}:{job:CleanerJob}){
  const now=useNow(60000),label=checkInLabel(job,now),tone=checkInTone(job,now);
  return <span className={styles.tile} data-tone={tone}>
   <span className={styles.tileCap}>Check-in</span>
-  {tone!=='none'&&label?<><span className={styles.tileTime}>{label.time}</span><span className={styles.tileDay}>{label.meridiem} {label.day}</span></>:<><span className={styles.tileTime}>None</span><span className={styles.tileDay}>scheduled</span></>}
+  {label?<><span className={styles.tileTime}>{label.time}</span><span className={styles.tileDay}>{label.meridiem} {label.day}</span></>:<><span className={styles.tileTime}>None</span><span className={styles.tileDay}>scheduled</span></>}
  </span>;
 }
 
