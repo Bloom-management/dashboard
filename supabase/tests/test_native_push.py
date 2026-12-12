@@ -21,6 +21,27 @@ class NativePush(unittest.TestCase):
  def complete(self,nonce,user=None,session='session',ok=True):
   return sql(f"select public.bloom_push_enrollment('{self.device}','{user or self.user}','{session}','complete','{nonce}','{self.endpoint}','{self.fingerprint}','encrypted-fixture');",ok=ok)
  def enroll(self,user=None):self.complete(self.start(user),user)
+ def test_refresh_migrates_once_and_never_restores_consent(self):
+  nonce=uuid.uuid4().hex*2
+  def refresh(action,user=None):
+   return scalar(f"select public.bloom_push_refresh('{self.device}','{user or self.user}','session','{action}','{nonce}','{self.endpoint}','{self.fingerprint}','encrypted-fixture');")
+  self.assertEqual(refresh('start'),'f')
+  sql(f"update private.push_devices set verified=true where id='{self.device}';")
+  self.action('link')
+  self.assertEqual(refresh('start',self.other),'f')
+  self.assertEqual(refresh('start'),'t')
+  self.assertEqual(refresh('complete'),'t')
+  self.assertEqual(self.action('status')['transport'],'native')
+  self.assertEqual(refresh('start'),'f')
+  self.fingerprint=uuid.uuid4().hex*2
+  sql(f"update private.push_devices set enrollment_started=null where id='{self.device}';")
+  self.assertEqual(refresh('start'),'t')
+  self.action('preferences',body={'pushEnabled':False})
+  self.assertEqual(refresh('complete'),'f')
+  self.action('unlink')
+  self.action('preferences',body={'pushEnabled':True})
+  self.assertEqual(refresh('complete'),'f')
+  self.assertFalse(self.action('status')['linked'])
  def delivery(self,user=None,state='pending'):
   message=scalar(f"insert into private.push_messages(logical_key,user_id,kind,expires_at) values(gen_random_uuid()::text,'{user or self.user}','test',now()+interval '1 hour') returning id;")
   delivery=scalar(f"insert into private.push_deliveries(message_id,device_id,generation,state) select '{message}',id,generation,'{state}' from private.push_devices where id='{self.device}' returning id;")

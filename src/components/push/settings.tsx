@@ -9,17 +9,42 @@ import {prepareNativeWorker,requestNativePermission,nativeSubscription} from './
 type Settings={unclaimed:boolean;assignments:boolean;teammates:boolean;changes:boolean;payments:boolean;coverage:boolean;calendar:boolean;requests:boolean;payouts:boolean;invitations:boolean;transport:'native'|'onesignal';nativeEnabled:boolean;vapidPublicKey:string|null;accountId:string;accountName:string;pushEnabled:boolean;opportunities:boolean;lowSupplies:boolean;maintenance:boolean;starts:boolean;role:string;completions:boolean;verified:boolean;linked:boolean;newJobs:boolean;reminders:boolean;configured:boolean};
 type Action='settings'|'device'|'disconnect'|'test';
 type DeviceSetup={permission:NotificationPermission;subscription?:PushSubscriptionJSON};
-export function PushSettings({hideCard=false,onDiagnostics}:{hideCard?:boolean;onDiagnostics?:()=>void}){
+export function PushSettings({hideCard=false,onDiagnostics,hub}:{hideCard?:boolean;onDiagnostics?:()=>void;hub?:'admin'|'owner'|'cleaner'}){
  const {userId,sessionId}=useAuth();
  const identity=useRef({userId,sessionId});if(identity.current.userId!==userId||identity.current.sessionId!==sessionId)identity.current={userId,sessionId};
  const [open,setOpen]=useState(false),[status,setStatus]=useState<Settings>(),[busy,setBusy]=useState(false);
  const [errors,setErrors]=useState<Partial<Record<Action,string>>>({}),[message,setMessage]=useState(''),[retryAt,setRetryAt]=useState(0),[now,setNow]=useState(0);
  const [support,setSupport]=useState<ReturnType<typeof deviceSupport>>(),[permission,setPermission]=useState<NotificationPermission>('default');
  const [localSubscription,setLocalSubscription]=useState<boolean>();
+ const [manualUpdate,setManualUpdate]=useState(false);
  const lock=useRef(false),active=useRef(true),sequence=useRef(0);
  const refresh=useCallback(async()=>{const ticket=++sequence.current;const started=identity.current;const value=await request<Settings>('/push/settings');if(active.current&&identity.current===started&&ticket===sequence.current){setStatus(value);if(value.verified&&value.linked)setErrors(e=>({...e,device:undefined}));setPermission('Notification' in window?Notification.permission:'default');}return value;},[userId,sessionId]);
  useEffect(()=>{active.current=true;setStatus(undefined);setErrors({});setMessage('');setSupport(deviceSupport());setOpen(new URLSearchParams(location.search).get('notifications')==='1');void refresh().catch(()=>setErrors({settings:'Couldn’t load notification settings. Try again.'}));const focus=()=>void refresh().catch(()=>{});const show=()=>setOpen(true);window.addEventListener('focus',focus);window.addEventListener('bloom:notification-settings',show);return()=>{active.current=false;sequence.current++;window.removeEventListener('focus',focus);window.removeEventListener('bloom:notification-settings',show);};},[refresh]);
  useEffect(()=>{if(status?.nativeEnabled&&support?.supported)void prepareNativeWorker().catch(()=>{});},[status?.nativeEnabled,support?.supported]);
+ useEffect(()=>{
+  const check=()=>{if(document.visibilityState==='visible')void refresh().catch(()=>{});};
+  const timer=setInterval(check,15*60000);
+  document.addEventListener('visibilitychange',check);window.addEventListener('online',check);
+  return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('online',check);};
+ },[refresh]);
+ useEffect(()=>{
+  if(!status?.pushEnabled||!status.linked||!status.verified||!status.configured||!status.nativeEnabled||!status.vapidPublicKey||
+   !support?.supported||(support.ios&&!support.installed)||Notification.permission!=='granted'||busy||!sessionId||document.visibilityState!=='visible')return;
+  let current=true;
+  const started=identity.current,context={accountId:status.accountId,sessionId},key=status.vapidPublicKey;
+  const valid=()=>current&&identity.current===started&&!lock.current&&Notification.permission==='granted';
+  void (async()=>{
+   const subscription=await nativeSubscription(key,true);if(!valid())return;
+   const {nonce}=await request<{nonce:string|null}>('/push/enroll',{body:{...context,action:'refresh-start',subscription}});
+   if(!valid())return;
+   if(nonce){
+    await request('/push/enroll',{body:{...context,action:'refresh-complete',nonce,subscription}});
+    if(valid())await refresh();
+   }
+   if(valid()){setLocalSubscription(true);setManualUpdate(false);}
+  })().catch(()=>{if(valid())setManualUpdate(true);});
+  return()=>{current=false;};
+ },[status,support,busy,sessionId,refresh]);
  useEffect(()=>{
   if(status?.transport!=='native'||!support?.supported)return;
   let current=true;
@@ -53,11 +78,12 @@ export function PushSettings({hideCard=false,onDiagnostics}:{hideCard?:boolean;o
  const registered=!!status?.verified&&!!status.linked&&permission==='granted'&&(status.transport!=='native'||localSubscription!==false);
  const deviceState=permission==='denied'?'Blocked in browser settings':support?.ios&&!support.installed?'Home Screen installation required':support&&!support.supported?'This browser does not support push notifications':permission==='default'?'Permission required':registered?'Connected to this account':'Not connected to this account';
  const waiting=retryAt>now;
+ const effectiveRole=hub??status?.role;
  const categories: [keyof Settings,string][]=[];
- if(status?.role==='cleaner'){if(status.opportunities)categories.push(['newJobs','New available jobs'],['unclaimed','Unclaimed jobs']);categories.push(['assignments','Job assignments'],['teammates','Teammate updates'],['changes','Job changes'],['reminders','Upcoming cleanings'],['payments','Payment updates']);}
- else if(status){categories.push(['assignments','Claims and staffing'],['coverage','Unassigned cleanings'],['starts','Cleaning started'],['calendar','Booking and calendar changes'],['payouts','Payout reminders']);if(status.role==='owner')categories.push(['invitations','Cleaner invitations']);if(status.role==='admin')categories.push(['requests','Actionable requests']);}
+ if(effectiveRole==='cleaner'){if(status?.opportunities!==false)categories.push(['newJobs','New available jobs'],['unclaimed','Unclaimed jobs']);categories.push(['assignments','Job assignments'],['teammates','Teammate updates'],['changes','Job changes'],['reminders','Upcoming cleanings'],['payments','Payment updates']);}
+ else if(status){categories.push(['assignments','Claims and staffing'],['coverage','Unassigned cleanings'],['starts','Cleaning started'],['calendar','Booking and calendar changes'],['payouts','Payout reminders']);if(effectiveRole==='owner')categories.push(['invitations','Cleaner invitations']);if(effectiveRole==='admin')categories.push(['requests','Actionable requests']);}
  categories.push(['completions','Completed cleanings']);
- if(status&&status.role!=='cleaner')categories.push(['lowSupplies','Low supplies'],['maintenance','Maintenance issues']);
+ if(status&&effectiveRole!=='cleaner')categories.push(['lowSupplies','Low supplies'],['maintenance','Maintenance issues']);
  const help=<>{support?.ios&&!support.installed?<p>Add Bloom to your Home Screen in Safari using Share → Add to Home Screen, then open Bloom from its icon to enable this device.</p>:permission==='denied'?<p>Allow notifications for Bloom in your browser’s site settings, then return here. On iPhone, check Settings → Notifications → Bloom.</p>:support&&!support.supported?<p>This browser does not support push notifications. Use a supported browser or Bloom’s Home Screen app on iPhone.</p>:null}</>;
  return <>{!hideCard&&status?.pushEnabled===false&&<section className="bloom-push-card"><div><h2>Notifications</h2><p>Manage push notifications for your account.</p></div><button className="bloom-button secondary" onClick={()=>setOpen(true)}><ButtonContent>Notification settings</ButtonContent></button></section>}
  {open&&<Modal title="Notifications" onClose={()=>{setOpen(false);setMessage('');}}><div className="bloom-push-dialog">
@@ -69,7 +95,7 @@ export function PushSettings({hideCard=false,onDiagnostics}:{hideCard?:boolean;o
 
  <details className="bloom-push-device"><summary>Device settings</summary><p role="status">{deviceState}</p>
  {help}
- {status?.pushEnabled&&(!registered||(status.nativeEnabled&&status.transport==='onesignal'))&&!errors.device&&<button className="bloom-button secondary" disabled={busy||waiting||permission==='denied'||!status.configured||!support?.supported||(support.ios&&!support.installed)} onClick={()=>void run('device',register)}><ButtonContent>{registered?'Update this device':'Enable on this device'}</ButtonContent></button>}
+ {status?.pushEnabled&&(!registered||(status.nativeEnabled&&(status.transport==='onesignal'||manualUpdate)))&&!errors.device&&<button className="bloom-button secondary" disabled={busy||waiting||permission==='denied'||!status.configured||!support?.supported||(support.ios&&!support.installed)} onClick={()=>void run('device',register)}><ButtonContent>{registered?'Update this device':'Enable on this device'}</ButtonContent></button>}
  {status?.linked&&<button className="bloom-button secondary" disabled={busy} onClick={()=>void run('disconnect',async()=>{await request('/push/device',{body:{unlink:true,accountId:status?.accountId}});await refresh();})}><ButtonContent>Disconnect this account from this device</ButtonContent></button>}
  {errors.disconnect&&<p role="alert">{errors.disconnect}</p>}
  {errors.device&&<><p role="alert">{errors.device}</p><button className="bloom-button secondary" disabled={busy||waiting||!status?.pushEnabled||permission==='denied'||!support?.supported||(support.ios&&!support.installed)} onClick={()=>void run('device',register)}><ButtonContent>Retry device setup</ButtonContent></button></>}

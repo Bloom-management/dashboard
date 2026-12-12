@@ -6,7 +6,8 @@ export function PushLifecycle(){
   if(!('serviceWorker' in navigator))return;
   const update=()=>{if(document.visibilityState==='visible')for(const scope of ['/push/','/bloom-push/'])void navigator.serviceWorker.getRegistration(scope).then(registration=>registration?.update()).catch(()=>{});};
   update();document.addEventListener('visibilitychange',update);
-  return()=>document.removeEventListener('visibilitychange',update);
+  const timer=setInterval(update,15*60000);
+  return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);};
  },[]);
  return null;
 }

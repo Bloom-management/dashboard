@@ -32,7 +32,7 @@ function defaults(property:CalendarAddProperty,date:string):Draft{return {date,s
 export function CalendarDayHeading({date,onAdd}:{date:string;onAdd:()=>void}){return <div className="calendar-day-heading"><h2>{formatDate(date)}</h2><button type="button" className="bloom-button secondary" data-calendar-add onClick={onAdd}>+ Add</button></div>;}
 export function CalendarCleaningSummary({cleaning}:{cleaning:CalendarAddCleaning}){return <div className="calendar-add-cleaning-summary"><strong>{cleaning.propertyName}</strong><p>{formatDate(cleaning.date)} · {cleaning.startTime}–{cleaning.endTime} · {cleaning.timezone}</p><p>{cleaning.management==='bloom'?'Bloom manages and pays the cleaners':'Owner-managed cleaning'} · {cleaning.status}</p>{!!cleaning.assignedCleaners.length&&<p>Assigned: {cleaning.assignedCleaners.map(person=>person.name).join(', ')}</p>}</div>;}
 
-export function CalendarAddFlow({active,date,initialPropertyId='',onBack,onCreated,onBusyChange,onViewDate}:{active:boolean;date:string;initialPropertyId?:string;onBack:()=>void;onCreated:(result:CalendarAddResult)=>void;onBusyChange?:(busy:boolean)=>void;onViewDate?:(date:string)=>void}){
+export function CalendarAddFlow({active,date,initialPropertyId='',hub,onBack,onCreated,onBusyChange,onViewDate}:{active:boolean;date:string;initialPropertyId?:string;hub?:'admin'|'owner';onBack:()=>void;onCreated:(result:CalendarAddResult)=>void;onBusyChange?:(busy:boolean)=>void;onViewDate?:(date:string)=>void}){
  const [step,setStep]=useState<'type'|'cleaningKind'|'unit'|'details'|'review'|'success'>('type');
  const [kind,setKind]=useState<'cleaning'|'booking'>('cleaning');
  const [cleaningScope,setCleaningScope]=useState<CleaningScope>('unit');
@@ -95,7 +95,8 @@ export function CalendarAddFlow({active,date,initialPropertyId='',onBack,onCreat
  const stays=commonArea?[]:(fresh?.stays.filter(stay=>!!draft&&stay.startDate<=draft.date&&stay.endDate>draft.date)??[]);
  const checkoutJobs=existing.filter(item=>item.date===draft?.checkout);
  const reuse=checkoutJobs.find(item=>item.id===draft?.reuseId&&item.eligibleForCheckout);
- const approval=!!property&&draft?.management==='bloom'&&!property.bloomApproved&&!property.canAssignBloom;
+ const canAssignBloom=hub==='owner'?false:!!property?.canAssignBloom;
+ const approval=!!property&&draft?.management==='bloom'&&!property.bloomApproved&&!canAssignBloom;
  const privateMode=draft?.management==='private';
  const total=draft?amountCents(draft.amount):null;
  const individualValid=!!draft&&(!draft.cleaners.some(id=>!!draft.individual[id])||draft.cleaners.every(id=>(amountCents(draft.individual[id]??'')??0)>0));
@@ -128,7 +129,7 @@ export function CalendarAddFlow({active,date,initialPropertyId='',onBack,onCreat
 
  const finalLabel=kind==='booking'?'Add booking':draft?.action==='move'?'Move cleaning':approval?'Request Bloom cleaning':'Create cleaning';
  const displayTitle=commonArea&&selectedBuilding?selectedBuilding.name:property?.name??'';
- const effectiveSoloCents=property&&property.canAssignBloom?(commonArea&&property.commonPricing?.poolCents!=null?property.commonPricing.poolCents:property.soloRateCents):null;
+ const effectiveSoloCents=property&&canAssignBloom?(commonArea&&property.commonPricing?.poolCents!=null?property.commonPricing.poolCents:property.soloRateCents):null;
  const assignedCount=draft?(privateMode?draft.cleaners.length:draft.bloomCleaners.length):0;
  const effectiveCapacity=draft?(privateMode?Number(draft.capacity)||1:2):2;
  const stepMeta=step==='type'?formatDate(date):step==='cleaningKind'?formatDate(date):step==='unit'?`1 of 3 · ${commonArea?'Choose property':kind==='cleaning'?'Choose unit':'Choose listing'}`:step==='details'?'2 of 3 · Details':step==='review'?'3 of 3 · Review':'Saved in Bloom';
@@ -223,7 +224,7 @@ export function CalendarAddFlow({active,date,initialPropertyId='',onBack,onCreat
        <span className="calendar-add-tile-sub">{privateMode?'Owner-managed':'Bloom-managed'}</span>
       </button>
 
-      {!privateMode&&property.canAssignBloom&&effectiveSoloCents!=null&&<>
+      {!privateMode&&canAssignBloom&&effectiveSoloCents!=null&&<>
        <div className="calendar-add-tile calendar-add-tile-static">
         <span className="calendar-add-tile-label">Pay · solo</span>
         <strong>{money(effectiveSoloCents)}</strong>
@@ -234,7 +235,7 @@ export function CalendarAddFlow({active,date,initialPropertyId='',onBack,onCreat
        </div>
       </>}
 
-      {!privateMode&&!property.canAssignBloom&&commonArea&&property.commonPricing?.hostCents!=null&&<div className="calendar-add-tile calendar-add-tile-static calendar-add-tile-wide">
+      {!privateMode&&!canAssignBloom&&commonArea&&property.commonPricing?.hostCents!=null&&<div className="calendar-add-tile calendar-add-tile-static calendar-add-tile-wide">
        <span className="calendar-add-tile-label">Charge</span>
        <strong>{money(property.commonPricing.hostCents)}</strong>
       </div>}
@@ -254,7 +255,7 @@ export function CalendarAddFlow({active,date,initialPropertyId='',onBack,onCreat
      {openTile==='cleaners'&&draft.action==='create'&&<div className="calendar-add-card">
       <label className="bloom-check"><input type="checkbox" checked={!privateMode} disabled={(!property.bloomAvailable&&privateMode)||(!privateMode&&!property.privatePayerName)} onChange={event=>update({management:event.target.checked?'bloom':'private'})}/>Bloom is managing the cleaning</label>
       {!property.bloomAvailable&&<p>Bloom service is not available for this listing.</p>}
-      {!privateMode&&property.canAssignBloom&&<fieldset><legend>Assign Bloom cleaners</legend>{property.bloomCleaners.map(member=><label className="bloom-check" key={member.id}><input type="checkbox" checked={draft.bloomCleaners.includes(member.id)} onChange={event=>update({bloomCleaners:event.target.checked?[...draft.bloomCleaners,member.id]:draft.bloomCleaners.filter(id=>id!==member.id)})}/>{member.name}</label>)}</fieldset>}
+      {!privateMode&&canAssignBloom&&<fieldset><legend>Assign Bloom cleaners</legend>{property.bloomCleaners.map(member=><label className="bloom-check" key={member.id}><input type="checkbox" checked={draft.bloomCleaners.includes(member.id)} onChange={event=>update({bloomCleaners:event.target.checked?[...draft.bloomCleaners,member.id]:draft.bloomCleaners.filter(id=>id!==member.id)})}/>{member.name}</label>)}</fieldset>}
       {privateMode&&<>
        {property.teamMembers.map(member=><div className="calendar-add-card" key={member.id}><label className="bloom-check"><input type="checkbox" checked={draft.cleaners.includes(member.id)} onChange={event=>update({cleaners:event.target.checked?[...draft.cleaners,member.id]:draft.cleaners.filter(id=>id!==member.id)})}/>{member.name}</label>{draft.cleaners.includes(member.id)&&<label>Individual amount for {member.name} (USD, optional)<input inputMode="decimal" disabled={!property.canEditPrivateCompensation} value={draft.individual[member.id]??''} onChange={event=>update({individual:{...draft.individual,[member.id]:event.target.value}})}/></label>}</div>)}
        {!property.teamMembers.length&&<p>No accepted team members yet.</p>}
@@ -280,7 +281,7 @@ export function CalendarAddFlow({active,date,initialPropertyId='',onBack,onCreat
      {!windowValid&&openTile!=='window'&&<p role="status">Choose an end time after the start time on the same day.</p>}
     </div>
 
-    :step==='review'?<div className="calendar-add-card"><dl><dt>{commonArea?'Building':'Listing'}</dt><dd>{displayTitle}</dd>{kind==='booking'?<><dt>Check-in</dt><dd>{formatDate(draft.checkIn)}</dd><dt>Checkout</dt><dd>{formatDate(draft.checkout)} · exclusive</dd><dt>Nights</dt><dd>{bookingNights(draft.checkIn,draft.checkout)}</dd><dt>Internal note</dt><dd>{draft.note||'None'}</dd><dt>Checkout cleaning</dt><dd>{reuse?'Use existing cleaning':draft.reuseId==='additional'?'Add a separate checkout cleaning':'Create checkout cleaning'} · {formatDate(draft.checkout)}<br/>{(reuse?.management??property.management)==='bloom'?'Bloom manages and pays the cleaners':`${property.privatePayerName??'The owner'} manages and pays the cleaners`}</dd></>:<><dt>Type</dt><dd>{commonArea?'Common-area clean':'Unit turnover'}</dd>{draft.action==='move'&&moved&&<><dt>Original date</dt><dd>{formatDate(moved.date)} · {moved.startTime}–{moved.endTime}</dd></>}<dt>{draft.action==='move'?'Proposed date':'Cleaning date'}</dt><dd>{formatDate(draft.date)} · {formatClock(draft.startTime)}–{formatClock(draft.endTime)}</dd><dt>Management</dt><dd>{draft.action==='move'&&moved?(moved.management==='bloom'?'Bloom':'Owner-managed'):privateMode?property.privatePayerName??'Owner-managed':approval?'Pending Bloom approval':'Bloom'}</dd><dt>Instructions</dt><dd>{draft.action==='move'?'Existing comments are kept':draft.comments||'None'}</dd>{draft.action==='create'&&(privateMode||property.canAssignBloom)&&<><dt>Compensation</dt><dd>{privateMode?(draft.cleaners.some(id=>!!draft.individual[id])?'Individual amounts':`${money(total??0)} total`):effectiveSoloCents!=null?`${money(effectiveSoloCents)} solo · ${money(effectiveSoloCents/2)} shared`:'Standard Bloom rate'}</dd></>}{draft.action==='create'&&<><dt>Assigned cleaners</dt><dd>{privateMode?draft.cleaners.map(id=>`${property.teamMembers.find(member=>member.id===id)?.name??'Cleaner'}${draft.individual[id]?` · ${money(amountCents(draft.individual[id])??0)}`:''}`).join(', ')||'Open for staffing':draft.bloomCleaners.map(id=>property.bloomCleaners.find(member=>member.id===id)?.name).join(', ')||'Bloom arranges staffing'}</dd></>}{stays.length>0&&<><dt>In-stay</dt><dd>Confirmed</dd></>}</>}</dl></div>:null}
+    :step==='review'?<div className="calendar-add-card"><dl><dt>{commonArea?'Building':'Listing'}</dt><dd>{displayTitle}</dd>{kind==='booking'?<><dt>Check-in</dt><dd>{formatDate(draft.checkIn)}</dd><dt>Checkout</dt><dd>{formatDate(draft.checkout)} · exclusive</dd><dt>Nights</dt><dd>{bookingNights(draft.checkIn,draft.checkout)}</dd><dt>Internal note</dt><dd>{draft.note||'None'}</dd><dt>Checkout cleaning</dt><dd>{reuse?'Use existing cleaning':draft.reuseId==='additional'?'Add a separate checkout cleaning':'Create checkout cleaning'} · {formatDate(draft.checkout)}<br/>{(reuse?.management??property.management)==='bloom'?'Bloom manages and pays the cleaners':`${property.privatePayerName??'The owner'} manages and pays the cleaners`}</dd></>:<><dt>Type</dt><dd>{commonArea?'Common-area clean':'Unit turnover'}</dd>{draft.action==='move'&&moved&&<><dt>Original date</dt><dd>{formatDate(moved.date)} · {moved.startTime}–{moved.endTime}</dd></>}<dt>{draft.action==='move'?'Proposed date':'Cleaning date'}</dt><dd>{formatDate(draft.date)} · {formatClock(draft.startTime)}–{formatClock(draft.endTime)}</dd><dt>Management</dt><dd>{draft.action==='move'&&moved?(moved.management==='bloom'?'Bloom':'Owner-managed'):privateMode?property.privatePayerName??'Owner-managed':approval?'Pending Bloom approval':'Bloom'}</dd><dt>Instructions</dt><dd>{draft.action==='move'?'Existing comments are kept':draft.comments||'None'}</dd>{draft.action==='create'&&(privateMode||canAssignBloom)&&<><dt>Compensation</dt><dd>{privateMode?(draft.cleaners.some(id=>!!draft.individual[id])?'Individual amounts':`${money(total??0)} total`):effectiveSoloCents!=null?`${money(effectiveSoloCents)} solo · ${money(effectiveSoloCents/2)} shared`:'Standard Bloom rate'}</dd></>}{draft.action==='create'&&<><dt>Assigned cleaners</dt><dd>{privateMode?draft.cleaners.map(id=>`${property.teamMembers.find(member=>member.id===id)?.name??'Cleaner'}${draft.individual[id]?` · ${money(amountCents(draft.individual[id])??0)}`:''}`).join(', ')||'Open for staffing':draft.bloomCleaners.map(id=>property.bloomCleaners.find(member=>member.id===id)?.name).join(', ')||'Bloom arranges staffing'}</dd></>}{stays.length>0&&<><dt>In-stay</dt><dd>Confirmed</dd></>}</>}</dl></div>:null}
     </fieldset>
     {kind==='booking'&&<p>{bookingSyncMessage}</p>}
     {!!error&&<ErrorNotice error={error}/>}

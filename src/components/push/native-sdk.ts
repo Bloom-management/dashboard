@@ -13,12 +13,12 @@ export function prepareNativeWorker(){
  return preparing;
 }
 export function requestNativePermission(){return Notification.permission==='default'?Notification.requestPermission():Promise.resolve(Notification.permission);}
-export async function nativeSubscription(publicKey:string){
+export async function nativeSubscription(publicKey:string,background=false){
  const registration=await prepareNativeWorker();const existing=await registration.pushManager.getSubscription();
  const raw=atob(publicKey.replaceAll('-','+').replaceAll('_','/'));const applicationServerKey=Uint8Array.from(raw,c=>c.charCodeAt(0));
  if(existing){
   const key=existing.options.applicationServerKey;
-  if(key&&new Uint8Array(key).toString()===applicationServerKey.toString())return existing.toJSON();
+  if((background&&!key)||(key&&new Uint8Array(key).toString()===applicationServerKey.toString()))return existing.toJSON();
   // A key rotation needs a new subscription, never silently replace the OneSignal worker.
   await existing.unsubscribe();
  }

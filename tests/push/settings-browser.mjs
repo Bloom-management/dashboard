@@ -54,26 +54,36 @@ try{
  await page.evaluate(()=>{window.testIdentity='b:renewed';window.dispatchEvent(new Event('test:auth'));});await page.waitForTimeout(80);assert.equal(links,0);await page.close();
  console.log('PASS mocked account switch and session renewal during delayed enrollment: no device-link mutation.');
  // Native browser APIs and HTTP are explicitly mocked here; this verifies UI orchestration only.
- for(const delayed of [false,true]){
+ for(const scenario of ['enable','delayed','maintenance']){
+  const delayed=scenario==='delayed',maintenance=scenario==='maintenance';
   const nativePage=await browser.newPage({viewport:{width:390,height:844}});let activeAccount='a',enrollments=0;
   let nativeStatus={accountId:'a',accountName:'Account a',role:'cleaner',opportunities:true,pushEnabled:false,verified:false,linked:false,transport:'onesignal',nativeEnabled:true,configured:true,vapidPublicKey:Buffer.alloc(65,4).toString('base64url')};
+  if(maintenance)nativeStatus={...nativeStatus,pushEnabled:true,verified:true,linked:true};
   await nativePage.addInitScript(delayed=>{
    Object.defineProperty(Notification,'permission',{get:()=>'granted'});
-   const subscription={toJSON:()=>({endpoint:'https://fcm.googleapis.com/fcm/send/synthetic',keys:{auth:'synthetic',p256dh:'synthetic'}})};
+   const subscription={options:{applicationServerKey:null},toJSON:()=>({endpoint:'https://fcm.googleapis.com/fcm/send/synthetic',keys:{auth:'synthetic',p256dh:'synthetic'}})};
    let current=null;const registration={active:{},pushManager:{getSubscription:async()=>current,subscribe:()=>delayed?new Promise(resolve=>{window.completeNativeSubscription=()=>{current=subscription;resolve(subscription);};}):Promise.resolve(current=subscription)}};
    Object.defineProperty(navigator,'serviceWorker',{value:{register:async()=>registration,getRegistration:async()=>registration}});
   },delayed);
   await nativePage.route('**/api/**',async route=>{
    const body=route.request().method()==='POST'?route.request().postDataJSON():null;
    if(route.request().url().endsWith('/enroll')){
+    if(body.action==='refresh-start'&&nativeStatus.transport==='native')return route.fulfill({json:{data:{nonce:null}}});
     enrollments++;assert.equal(body.accountId,activeAccount);assert.equal(body.sessionId,activeAccount);
-    if(body.action==='start')return route.fulfill({json:{data:{nonce:'a'.repeat(64)}}});
+    if(body.action===(maintenance?'refresh-start':'start'))return route.fulfill({json:{data:{nonce:'a'.repeat(64)}}});
+    assert.equal(body.action,maintenance?'refresh-complete':'complete');
     assert.equal(body.nonce,'a'.repeat(64));assert.equal(body.subscription.endpoint,'https://fcm.googleapis.com/fcm/send/synthetic');nativeStatus={...nativeStatus,verified:true,linked:true,transport:'native'};
    }else if(body)nativeStatus={...nativeStatus,...body};
    await route.fulfill({json:{data:{...nativeStatus,accountId:activeAccount,accountName:'Account '+activeAccount}}});
   });
+  const migrated=maintenance?nativePage.waitForResponse(r=>r.url().endsWith('/push/settings')&&nativeStatus.transport==='native'):null;
   await nativePage.goto(`http://127.0.0.1:${server.address().port}/?notifications=1`);
   const nativeDialog=nativePage.getByRole('dialog',{name:'Notifications',exact:true});await nativeDialog.waitFor();
+  if(maintenance){
+   await migrated;
+   assert.equal(enrollments,2);assert.equal(nativeStatus.transport,'native');
+   await nativePage.close();console.log('PASS connected legacy device migrates without clicking Update.');continue;
+  }
   await nativeDialog.getByRole('switch',{name:'Enable push notifications',exact:true}).click();
   if(delayed){
    await nativePage.waitForFunction(()=>!!window.completeNativeSubscription);activeAccount='b';
