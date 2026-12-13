@@ -51,6 +51,9 @@
 .payout-table tbody tr { cursor:pointer; border-top:1px solid var(--line,#eeeae3); transition:background-color 140ms ease; }
 .payout-table tbody tr:hover { background:var(--cream,#faf8f5); }
 .payout-person { border:0; background:transparent; padding:4px 0; color:var(--ink,#2d2a1f); text-align:left; font-weight:700!important; font-size:15px; cursor:pointer; }
+.payout-person,.payout-detail-heading h2 { display:flex; align-items:center; gap:12px; max-width:100%; overflow-wrap:anywhere; }
+.payout-avatar { display:block; width:36px; height:36px; flex:none; }
+.payout-detail-heading .payout-avatar { width:44px; height:44px; }
 .payout-person:focus-visible { outline:2px solid var(--bloom,#c77f8e); outline-offset:4px; }
 .payout-due-cell { font-weight:700; }
 .payout-due-cell.has-due { color:var(--bloom-deep,#a95464); }
@@ -215,6 +218,8 @@
   .payout-summary { padding:20px; border-radius:20px; }
   .payout-table th,.payout-table td { padding:14px 10px; font-size:13px; }
   .payout-table th:first-child { width:40%; }
+  .payout-person { gap:6px; }
+  .payout-person .payout-avatar { width:26px; height:26px; }
   .payout-toolbar { gap:12px; }
   .payout-toolbar>label:first-child { flex-basis:100%; }
   .payout-toolbar>button { margin-left:auto; }

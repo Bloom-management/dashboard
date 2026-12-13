@@ -7,7 +7,7 @@ export type PayoutAccountSummary = { status:PayoutAccountStatus; payoutsEnabled:
 export type BillingMethodStatus = 'not_connected' | 'pending' | 'active' | 'revoked';
 export type OwnerBillingMethodSummary = { status:BillingMethodStatus; autopayEnabled:boolean; bankName:string|null; bankLast4:string|null };
 
-export type PayoutPerson = { id:string; name:string; preferredMethod:PaymentMethod|null; totalDueCents:number; paidToDateCents?:number; reviewCount:number; payoutAccount?:PayoutAccountSummary };
+export type PayoutPerson = { id:string; name:string; avatarUrl?:string|null; preferredMethod:PaymentMethod|null; totalDueCents:number; paidToDateCents?:number; reviewCount:number; payoutAccount?:PayoutAccountSummary };
 export type PayoutSummary = { people:PayoutPerson[]; totalOutstandingCents:number; paidToDateCents?:number; reviewCount:number; unassignedReviewCount:number; achEnabled?:boolean };
 export type PayoutAdjustment = { id:string; amountCents:number; reason:string; enteredBy:string; createdAt:string };
 export type PayoutCleaning = { id:string; jobId:string; propertyName:string; cleaningDate:string; participation:'solo'|'shared'; originalEarningsCents:number|null; adjustmentCents:number; paidCents:number; remainingCents:number|null; status:'unpaid'|'partial'|'paid'|'review'; reviewReason:string|null; comments:string|null; adjustments:PayoutAdjustment[] };
@@ -64,6 +64,6 @@ export type BillingPlan = { id:BillingPlanId; name:'Anthurium'|'Orchid'; status:
 export type BillingHouse = { id:string; address:string; name:string|null; kind:'room_house'|'entire_home'; roomCount:number|null };
 export type OwnerBillingCharge = { id:string; kind:'cleaning'|'cohosting'|'adjustment'; description:string; serviceDate:string; propertyName:string|null; amountCents:number; paidCents:number; remainingCents:number; status:'unpaid'|'partial'|'paid'; createdAt:string };
 export type OwnerBillingPayment = { id:string; amountCents:number; method:PaymentMethod; rail:PaymentRail; settlementStatus:SettlementStatus; paymentDate:string; estimatedArrivalDate:string|null; note:string|null; failureMessage:string|null; voidedAt:string|null; voidReason:string|null; createdAt:string };
-export type OwnerBillingAccount = { id:string; name:string; balanceDueCents:number; paidToDateCents:number; billingMethod:OwnerBillingMethodSummary };
+export type OwnerBillingAccount = { id:string; name:string; avatarUrl?:string|null; balanceDueCents:number; paidToDateCents:number; billingMethod:OwnerBillingMethodSummary };
 export type AdminOwnerBillingSummary = { achEnabled:boolean; totalOutstandingCents:number; collectedToDateCents:number; owners:OwnerBillingAccount[] };
 export type OwnerBillingDetail = { achEnabled:boolean; ownerId:string; balanceDueCents:number; paidToDateCents:number; billingMethod:OwnerBillingMethodSummary; plan?:BillingPlan; houses?:BillingHouse[]; charges:OwnerBillingCharge[]; payments:OwnerBillingPayment[] };

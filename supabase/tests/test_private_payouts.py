@@ -30,6 +30,22 @@ class PrivatePayouts(unittest.TestCase):
         return json.loads(scalar(f"select public.{function}('{self.cleaner_id}');",subject))
     def payment(self,assignment,amount):
         return dict(amountCents=amount,method='Cash',paymentDate=scalar('select current_date;'),allocations=[dict(cleaningId=assignment,amountCents=amount)])
+    def test_total_replaces_adjusted_earnings_without_repaying_or_duplicating(self):
+        assignment=self.assignments[0]
+        change=dict(cleaningId=assignment,totalCents=6500,reason='Corrected total')
+        key=uuid.uuid4().hex
+        first=self.call(self.admin,'adjustment',change,key,admin=True)
+        self.assertEqual(self.call(self.admin,'adjustment',change,key,admin=True).stdout,first.stdout)
+        card=self.detail(self.admin,True)['cleanings'][0]
+        self.assertEqual((card['originalEarningsCents'],card['adjustmentCents'],card['remainingCents']),(7500,-1000,6500))
+        self.call(self.admin,'payment',self.payment(assignment,2000),admin=True)
+        self.call(self.admin,'adjustment',dict(change,totalCents=7000),admin=True)
+        self.assertEqual(self.detail(self.admin,True)['totalDueCents'],5000)
+        self.assertIn('CONFLICT',self.call(self.admin,'adjustment',dict(change,totalCents=1999),admin=True,ok=False).stderr)
+        self.assertIn('VALIDATION_ERROR',self.call(self.admin,'adjustment',dict(change,amountCents=500),admin=True,ok=False).stderr)
+        self.assertIn('NOT_FOUND',self.call(self.owner,'adjustment',change,ok=False).stderr)
+        self.call(self.owner,'adjustment',dict(change,cleaningId=self.assignments[1]))
+        self.assertEqual(self.detail(self.owner)['totalDueCents'],6500)
     def test_separate_balances_and_cleaner_groups(self):
         self.assertEqual(self.detail(self.admin,True)['totalDueCents'],7500)
         self.assertEqual(self.detail(self.owner)['totalDueCents'],4500)

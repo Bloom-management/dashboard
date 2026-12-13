@@ -3,11 +3,25 @@ import 'server-only';
 import { authenticatedDatabase, currentUser, requireAdmin } from '@/server/auth/session';
 import { mutation, uuid } from '@/server/db/http';
 import { userRpc } from '@/server/db/rpc';
+import { cleanerIdentities } from '@/server/jobs/cleaner-identities';
 import type { AdminOwnerBillingSummary, BillingHouse, CleanerPayouts, OwnerBillingDetail, PayoutDetail, PayoutSummary } from '@/contracts/payouts';
 
+async function withAvatars<T extends {id:string}>(people:T[]) {
+  const result = [];
+  for (let i=0; i<people.length; i+=100) {
+    const batch = people.slice(i,i+100);
+    const profiles = await cleanerIdentities(batch.map(person=>person.id)).catch(()=>null);
+    result.push(...batch.map(person=>({...person,avatarUrl:profiles?.get(person.id)?.avatarUrl??null})));
+  }
+  return result;
+}
+async function payoutList(rpc:'bloom_admin_payouts'|'bloom_owner_payouts') {
+  const summary=await userRpc<PayoutSummary>(rpc);
+  return {...summary,people:await withAvatars(summary.people)};
+}
 export async function payoutSummary() {
   await requireAdmin();
-  return userRpc<PayoutSummary>('bloom_admin_payouts');
+  return payoutList('bloom_admin_payouts');
 }
 export async function payoutDetail(cleanerId: string) {
   await requireAdmin();
@@ -15,7 +29,7 @@ export async function payoutDetail(cleanerId: string) {
 }
 export async function payoutMutation(request: Request, cleanerId: string, action: 'payment'|'adjustment'|'void'|'preference', paymentId?: string) {
   await requireAdmin();
-  const fields = { payment:['amountCents','method','paymentDate','note','allocations'], adjustment:['cleaningId','amountCents','reason'], void:['reason'], preference:['method'] };
+  const fields = { payment:['amountCents','method','paymentDate','note','allocations'], adjustment:['cleaningId','amountCents','totalCents','reason'], void:['reason'], preference:['method'] };
   const { body, key } = await mutation(request, fields[action]);
   return userRpc<{id:string}>('bloom_admin_payout_action', { p_cleaner:uuid(cleanerId), p_action:action, p_data:paymentId ? {...body,paymentId:uuid(paymentId)} : body, p_key:key });
 }
@@ -33,7 +47,7 @@ async function requireOwnerPayer() {
 }
 export async function ownerPayoutSummary() {
   await requireOwnerPayer();
-  return userRpc<PayoutSummary>('bloom_owner_payouts');
+  return payoutList('bloom_owner_payouts');
 }
 export async function ownerPayoutDetail(cleanerId:string) {
   await requireOwnerPayer();
@@ -41,7 +55,7 @@ export async function ownerPayoutDetail(cleanerId:string) {
 }
 export async function ownerPayoutMutation(request:Request,cleanerId:string,action:'payment'|'adjustment'|'void'|'preference',paymentId?:string) {
   await requireOwnerPayer();
-  const fields={payment:['amountCents','method','paymentDate','note','allocations'],adjustment:['cleaningId','amountCents','reason'],void:['reason'],preference:['method']};
+  const fields={payment:['amountCents','method','paymentDate','note','allocations'],adjustment:['cleaningId','amountCents','totalCents','reason'],void:['reason'],preference:['method']};
   const {body,key}=await mutation(request,fields[action]);
   return userRpc<{id:string}>('bloom_owner_payout_action',{p_cleaner:uuid(cleanerId),p_action:action,p_data:paymentId?{...body,paymentId:uuid(paymentId)}:body,p_key:key});
 }
@@ -76,7 +90,8 @@ export async function ownerBillingDetail(): Promise<OwnerBillingDetail> {
 }
 export async function adminBillingSummary() {
   await requireAdmin();
-  return userRpc<AdminOwnerBillingSummary>('bloom_owner_billing');
+  const summary=await userRpc<AdminOwnerBillingSummary>('bloom_owner_billing');
+  return {...summary,owners:await withAvatars(summary.owners)};
 }
 export async function adminBillingDetail(ownerId:string) {
   await requireAdmin();
