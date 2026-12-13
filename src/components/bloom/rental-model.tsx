@@ -16,7 +16,7 @@ export type RentalModel = {
   house: { id: string; name: string; address: string; timezone: string; pricing: (Pricing & { revision: number }) | null; sharedSpaces: { id: string; kind: string; label: string }[] } | null;
   rooms: Room[] | null;
   pendingMerge: { id: string; survivorId: string; scheduledFor: string; createdAt: string; lastError: string | null } | null;
-  splitDefaults: { reusesHouse: boolean; pricing: Pricing; sharedSpaces: { kind: string; label: string }[]; blockedByClaimedCleaning: boolean } | null;
+  splitDefaults: { reusesHouse: boolean; poolConfigured?: boolean; pricing: Pricing; sharedSpaces: { kind: string; label: string }[]; blockedByClaimedCleaning: boolean } | null;
   mergePreview: { survivorId: string; lastCheckout: string | null }[] | null;
 };
 
@@ -103,7 +103,7 @@ export function SplitStudio({ model, onCancel, onDone }: { model: RentalModel; o
   const roomsValid = names.every(n => n.length > 0 && n.length <= 100) && new Set(names.map(n => n.toLowerCase())).size === names.length && shared.size > 0 && rooms.every(r => r.rate.trim() === '' || cents(r.rate) != null);
   const accessValid = rooms.every(r => r.access !== 'own' || r.code.trim().length > 0);
   const p = { firstHostCents: cents(pricing.firstHost), additionalHostCents: cents(pricing.extraHost), firstPoolCents: cents(pricing.firstPool), additionalPoolCents: cents(pricing.extraPool) };
-  const pricingSet = p.firstHostCents != null && p.firstHostCents > 0 && p.additionalHostCents != null && p.firstPoolCents != null && p.firstPoolCents > 0 && p.firstPoolCents % 2 === 0 && p.additionalPoolCents != null && p.additionalPoolCents % 2 === 0;
+  const pricingSet = p.firstHostCents != null && p.firstHostCents > 0 && p.additionalHostCents != null && (defaults.poolConfigured || (p.firstPoolCents != null && p.firstPoolCents > 0 && p.firstPoolCents % 2 === 0 && p.additionalPoolCents != null && p.additionalPoolCents % 2 === 0));
   const live = (i: number) => i === keep ? model.listing.status !== 'draft' : rooms[i].access === 'copy' || rooms[i].access === 'own';
   const liveCount = rooms.filter((_, i) => live(i)).length;
   async function split() {
@@ -137,8 +137,10 @@ export function SplitStudio({ model, onCancel, onDone }: { model: RentalModel; o
       <div className={styles.priceGrid}>
         <label>First room · host<input inputMode="decimal" value={pricing.firstHost} onChange={e => setPricing({ ...pricing, firstHost: e.target.value })} /></label>
         <label>Each extra room · host<input inputMode="decimal" value={pricing.extraHost} onChange={e => setPricing({ ...pricing, extraHost: e.target.value })} /></label>
-        <label>First room · cleaner<input inputMode="decimal" value={pricing.firstPool} onChange={e => setPricing({ ...pricing, firstPool: e.target.value })} /></label>
-        <label>Each extra room · cleaner<input inputMode="decimal" value={pricing.extraPool} onChange={e => setPricing({ ...pricing, extraPool: e.target.value })} /></label>
+        {!defaults.poolConfigured && <>
+          <label>First room · cleaner<input inputMode="decimal" value={pricing.firstPool} onChange={e => setPricing({ ...pricing, firstPool: e.target.value })} /></label>
+          <label>Each extra room · cleaner<input inputMode="decimal" value={pricing.extraPool} onChange={e => setPricing({ ...pricing, extraPool: e.target.value })} /></label>
+        </>}
       </div>
       <ul className={styles.summary}>{rooms.map((r, i) => <li key={i}><strong>{r.name}</strong><span>{i === keep ? 'Keeps calendar · Confirm link' : live(i) ? 'Needs channel link' : 'Draft'}</span></li>)}</ul></>,
   ];

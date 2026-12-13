@@ -16,6 +16,15 @@ class OwnerListingJob(unittest.TestCase):
   _,_,sid,_=source(actor=self.aid,prop=self.pid);sync(self.aid,sid,[event()])
   self.job=scalar(f"select id from jobs where property_id='{self.pid}';")
  def version(self):return scalar(f"select version from jobs where id='{self.job}';")
+ def test_bloom_pay_is_not_in_owner_calendar_or_preview(self):
+  day=scalar(f"select checkout_date from jobs where id='{self.job}';")
+  query=f"select item->'job' from jsonb_array_elements(bloom_calendar_add_cleanings('{day}','{day}')) item where item->>'id'='{self.job}';"
+  job=json.loads(scalar(query,self.owner))
+  self.assertEqual(job['management'],'bloom')
+  self.assertFalse({'soloRateCents','sharedRateCents','myCompletedPayCents','myAgreedPayCents'} & job.keys())
+  self.assertGreater(json.loads(scalar(query,self.admin))['soloRateCents'],0)
+  preview=json.loads(scalar(f"select bloom_property_calendar_action('{self.pid}','preview',jsonb_build_object('date','{day}'),'{uuid.uuid4()}');",self.owner))
+  self.assertNotIn('soloRateCents',preview['preview']['defaults'])
  def test_owner_resolves_review_and_cancels(self):
   sql(f"update jobs set review_required=true where id='{self.job}';")
   for subject in [self.other,self.cleaner]:self.assertIn('FORBIDDEN',action(subject,self.job,'keep',extra=reason(self.version())).stderr)
@@ -53,7 +62,8 @@ class OwnerRoomVisit(unittest.TestCase):
   self.assertIn('VALIDATION_ERROR',self.general(j,self.owner,{'spaces':[x['id'] for x in v['generalSpaces']]}).stderr)
   self.assertIn('FORBIDDEN',self.general(j,self.owner,{'payCents':6000,'hostChargeCents':8000}).stderr)
   self.pricing(self.admin,{'hostCents':4500,'poolCents':3000})
-  self.assertEqual(self.visit(j)['commonPricing'],{'hostCents':4500,'poolCents':3000})
+  self.assertEqual(self.visit(j)['commonPricing'],{'hostCents':4500})
+  self.assertEqual(self.visit(j,self.admin)['commonPricing']['poolCents'],3000)
   r=self.general(j,self.owner,{'spaces':[s['id'] for s in self.visit(j)['generalSpaces']][:1]});self.assertEqual(r.returncode,0,r.stderr)
   v=self.visit(j,self.admin);self.assertTrue(v['job']['generalCleaning'])
   self.assertEqual((v['job']['soloRateCents'],v['hostChargeCents'],len(v['spaces'])),(3000,4500,1))

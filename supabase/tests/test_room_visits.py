@@ -26,7 +26,7 @@ class RoomVisits(unittest.TestCase):
  def test_grouping_and_one_to_four_pricing(self):
   for i in range(4):
    j=self.attach(i);v=self.visit(j)
-   self.assertEqual(len(v['rooms']),i+1);self.assertEqual(v['job']['soloRateCents'],4500+i*2000);self.assertEqual(v['job']['sharedRateCents'],2250+i*1000)
+   self.assertEqual(len(v['rooms']),i+1);self.assertEqual(self.visit(j,self.admin)['job']['soloRateCents'],4500+i*2000);self.assertEqual(self.visit(j,self.admin)['job']['sharedRateCents'],2250+i*1000)
    self.assertEqual(scalar(f"select host_charge_cents_snapshot from jobs where id='{j}';"),str(6500+i*2500))
    self.assertEqual(len(v['spaces']),i+4)
   self.assertEqual(scalar(f"select count(*) from jobs where house_id='{self.house}';"),'1')
@@ -47,17 +47,20 @@ class RoomVisits(unittest.TestCase):
   self.assertEqual(scalar(f"select count(*) from assignments where job_id='{j}' and ended_at is null;"),'2')
  def test_single_cleaner_consent_decline_and_retry(self):
   j=self.attach(0);self.assertEqual(self.claim(j).returncode,0);self.attach(1);v=self.visit(j);proposal=v['proposals'][0]['id']
-  self.assertEqual(v['job']['soloRateCents'],4500);self.assertEqual(sum(r['included'] for r in v['rooms']),1)
+  self.assertNotIn('soloRateCents',v['job'])
+  self.assertFalse({'oldPoolCents','newPoolCents'} & v['proposals'][0].keys())
+  self.assertEqual(self.visit(j,self.cleaners[0][0])['proposals'][0]['newPoolCents'],6500)
+  self.assertEqual(self.visit(j,self.admin)['job']['soloRateCents'],4500);self.assertEqual(sum(r['included'] for r in v['rooms']),1)
   r=self.consent(j,proposal,False,key='decline');self.assertEqual(r.returncode,0,r.stderr)
   self.assertEqual(self.consent(j,proposal,False,key='decline').stdout,r.stdout)
-  v=self.visit(j);self.assertEqual(v['job']['soloRateCents'],4500);self.assertEqual(v['job']['activeCleanerCount'],1)
+  v=self.visit(j);self.assertEqual(self.visit(j,self.admin)['job']['soloRateCents'],4500);self.assertEqual(v['job']['activeCleanerCount'],1)
   self.assertEqual(scalar(f"select count(*) from jobs where house_id='{self.house}';"),'1')
   self.assertEqual(v['rooms'][1]['state'],'unresolved')
  def test_two_cleaner_consent_and_stale_response(self):
   j=self.attach(0);self.claim(j,0);self.claim(j,1);self.attach(1);v=self.visit(j);p=v['proposals'][0]['id']
-  r=self.consent(j,p,i=0);self.assertEqual(r.returncode,0,r.stderr);self.assertEqual(self.visit(j)['job']['soloRateCents'],4500)
-  r=self.consent(j,p,i=1);self.assertEqual(r.returncode,0,r.stderr);self.assertEqual(self.visit(j)['job']['soloRateCents'],6500)
-  self.assertEqual(self.visit(j)['job']['sharedRateCents'],3250)
+  r=self.consent(j,p,i=0);self.assertEqual(r.returncode,0,r.stderr);self.assertEqual(self.visit(j,self.admin)['job']['soloRateCents'],4500)
+  r=self.consent(j,p,i=1);self.assertEqual(r.returncode,0,r.stderr);self.assertEqual(self.visit(j,self.admin)['job']['soloRateCents'],6500)
+  self.assertEqual(self.visit(j,self.admin)['job']['sharedRateCents'],3250)
   self.assertIn('CONFLICT',self.consent(j,p,i=0).stderr)
  def test_price_and_membership_changes_reject_stale_consent(self):
   j=self.attach(0);self.claim(j);self.attach(1);p=self.visit(j)['proposals'][0]['id'];self.attach(2)
@@ -108,13 +111,13 @@ class RoomVisits(unittest.TestCase):
   # Diverged legacy ownership (pre-104 data, written with mirroring disabled) must still be held for review.
   sql(f"set session_replication_role=replica;delete from property_owners where property_id='{self.rooms[1]}';insert into property_owners values('{self.rooms[1]}','{other_id}');")
   j=self.attach(0);self.attach(1)
-  self.assertEqual(self.visit(j)['job']['soloRateCents'],4500)
+  self.assertEqual(self.visit(j,self.admin)['job']['soloRateCents'],4500)
   self.assertEqual(len(self.visit(j)['rooms']),1)
   admin_view=self.visit(j,self.admin);self.assertEqual(admin_view['rooms'][1]['state'],'unresolved')
   self.assertIn('NOT_FOUND',sql(f"select bloom_room_visit('{j}');",other,ok=False).stderr)
  def test_claimed_extension_holds_original_agreement(self):
   j=self.attach(0);self.claim(j);day=scalar(f"select '{self.day}'::date+1;");self.assertEqual(self.attach(0,day),j)
-  v=self.visit(j);self.assertTrue(v['job']['reviewRequired']);self.assertEqual(v['job']['soloRateCents'],4500);self.assertEqual(v['job']['activeCleanerCount'],1)
+  v=self.visit(j);self.assertTrue(v['job']['reviewRequired']);self.assertEqual(self.visit(j,self.admin)['job']['soloRateCents'],4500);self.assertEqual(v['job']['activeCleanerCount'],1)
   self.assertEqual(scalar(f"select count(*) from jobs where house_id='{self.house}';"),'1')
  def test_house_pin_authorization_and_reuse(self):
   j=self.attach(0);self.attach(1);pin={'latitude':42.3,'longitude':-83.2,'confirmed':True}
@@ -172,10 +175,12 @@ class RoomVisits(unittest.TestCase):
   self.assertEqual(self.visit(j)['rooms'][1]['state'],'unresolved')
  def test_pricing_rules_authorization_history_and_accepted_snapshot(self):
   j=self.attach(0);self.claim(j)
-  body={'firstHostCents':7500,'additionalHostCents':3000,'firstPoolCents':5500,'additionalPoolCents':2500}
+  body={'firstHostCents':7500,'additionalHostCents':3000}
   q=f"select bloom_house_pricing('{self.rooms[0]}',{js(body)},0,'price-update');"
   r=sql(q,self.owner,ok=False);self.assertEqual(r.returncode,0,r.stderr);self.assertEqual(sql(q,self.owner).stdout,r.stdout)
-  self.assertEqual(self.visit(j)['job']['soloRateCents'],4500)
+  self.assertEqual(json.loads(r.stdout),{**body,'revision':1})
+  self.assertEqual(json.loads(scalar(f"select bloom_house_pricing('{self.rooms[0]}');",self.admin))['firstPoolCents'],4500)
+  self.assertEqual(self.visit(j,self.admin)['job']['soloRateCents'],4500)
   self.assertIn('REVIEW_REQUIRED',sql(f"select bloom_admin_set_pricing('{j}',9900,'override',true,{self.visit(j)['job']['version']},'Synthetic override');",self.admin,ok=False).stderr)
   self.assertEqual(scalar(f"select count(*) from private.house_pricing_history where house_id='{self.house}';"),'1')
   for sub in [self.cleaners[0][0],self.outsider]:self.assertIn('NOT_FOUND',sql(f"select bloom_house_pricing('{self.rooms[0]}');",sub,ok=False).stderr)
@@ -214,7 +219,7 @@ class RoomVisits(unittest.TestCase):
  def test_pending_cancellation_preserves_accepted_price(self):
   j=self.attach(0);self.claim(j);self.attach(1);sql(f"update house_visit_pricing set first_pool_cents=9900,revision=revision+1 where house_id='{self.house}';")
   tid=scalar(f"select id from private.room_turnovers where property_id='{self.rooms[1]}';");sql(f"select private.room_turnover_cancel('{tid}','Synthetic pending cancellation');")
-  self.assertEqual(self.visit(j)['job']['soloRateCents'],4500);self.assertEqual(self.visit(j)['job']['activeCleanerCount'],1)
+  self.assertEqual(self.visit(j,self.admin)['job']['soloRateCents'],4500);self.assertEqual(self.visit(j)['job']['activeCleanerCount'],1)
  def test_summary_uses_frozen_definitions_and_reported_levels(self):
   j=self.attach(0);self.claim(j);sql(f"select bloom_job_start('{j}','start-summary');",self.cleaners[0][0])
   item=scalar(f"insert into house_items(house_id,kind,category,name) values('{self.house}','supply','Bathroom','Original soap') returning id;")

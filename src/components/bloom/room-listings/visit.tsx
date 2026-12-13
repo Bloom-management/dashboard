@@ -55,14 +55,16 @@ function RoomVisitManager({visit:v,user,integration,busy,error,editable,live,onC
  const day=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'}).format(new Date(`${current.checkoutDate}T12:00:00Z`));
  const kicker=current.status==='cancelled'?'Cancelled':current.reviewRequired?'Needs review':started?'In progress':current.generalCleaning?'Common-space cleaning':`${current.activeCleanerCount} of ${current.capacity??2} cleaners assigned`;
  const open=current.status==='open';
+ const showPay=user.role==='admin'||current.management==='private';
+ const amount=v.hostChargeCents??(showPay?current.soloRateCents:null);
  const itemRooms=current.generalCleaning?[{...v.rooms[0],propertyId:current.propertyId,identifier:'Shared',included:true}]:rooms;
  return <Modal className={`detail-card bloom-job-frame bloom-job-surface ${journey.dialog}`} title={`${current.propertyName} cleaning`} onClose={onClose}>
   <div className={journey.layout}><section className={journey.task}><p className={journey.factsEyebrow}>{current.management==='private'?'Owner-managed cleaning':'Bloom Cleaning'} · Paid by {current.payerName??'Bloom'}</p>
-   <header data-modal-header className={journey.heading}><div className={journey.headingRow}><span className={journey.kicker}>{kicker}</span><strong>{money(v.hostChargeCents??current.soloRateCents)}</strong></div><h1>{day}</h1><p>{formatTime(current.startAt,current.timezone)}–{formatTime(current.endAt,current.timezone)} · {current.generalCleaning?'Shared areas':rooms.map(r=>r.identifier).join(' & ')||'No rooms included'}</p></header>
+   <header data-modal-header className={journey.heading}><div className={journey.headingRow}><span className={journey.kicker}>{kicker}</span>{amount!=null&&<strong>{money(amount)}</strong>}</div><h1>{day}</h1><p>{formatTime(current.startAt,current.timezone)}–{formatTime(current.endAt,current.timezone)} · {current.generalCleaning?'Shared areas':rooms.map(r=>r.identifier).join(' & ')||'No rooms included'}</p></header>
    <div className={journey.content}>
     {current.reviewRequired&&<p role="alert" className={journey.attention}>{reviewMessage(current)} Starting and completion are paused.</p>}{!current.reviewRequired&&generalMessage(current)&&<p role="status" className={journey.attention}>{generalMessage(current)}</p>}
     <GeneralCleaningCard job={current} admin={user.role==='admin'} onChanged={()=>onChanged()}/>
-    {v.proposals.filter(p=>p.state==='pending').map(p=><div key={p.id} className={journey.panel}><strong>Added room: {p.rooms.join(' & ')}</strong><p>Awaiting cleaner acceptance · {money(p.oldPoolCents)} → {money(p.newPoolCents)}</p></div>)}
+    {v.proposals.filter(p=>p.state==='pending').map(p=><div key={p.id} className={journey.panel}><strong>Added room: {p.rooms.join(' & ')}</strong><p>Awaiting cleaner acceptance{showPay&&` · ${money(p.oldPoolCents)} → ${money(p.newPoolCents)}`}</p></div>)}
     {uncovered.length>0&&<div className={journey.panel}><strong>Coverage to review: {uncovered.map(r=>r.identifier).join(' & ')}</strong><div className={styles.actions}><button className="bloom-button secondary" disabled={busy||!open} onClick={()=>onAction('coordinate')}>Request cleaner acceptance</button></div></div>}
     {open&&(current.management==='private'?<div className={journey.panel}><h2>Cleaning team</h2><CleaningTeamPanel propertyId={current.propertyId} view="coverage" admin={user.role==='admin'} onChanged={()=>onChanged()}/></div>:user.role==='admin'&&integration.admin&&<div className={journey.panel}><h2>Who’s working</h2><VisitStaffing job={current} integration={integration} onChanged={()=>onChanged()}/></div>)}
     <CheckoutChange key={`checkout:${current.id}:${current.version}`} job={current} onSaved={updated=>onChanged(updated)}/>
@@ -116,4 +118,3 @@ function RoomVisitJourney({visit:v,user,busy,error,editable,live,onClose,onStart
   {detailsOpen&&<JobDetailsDialog job={current} user={user} started={started} team={team} now={now} onClose={()=>setDetailsOpen(false)}/>}
  </Modal>;
 }
-

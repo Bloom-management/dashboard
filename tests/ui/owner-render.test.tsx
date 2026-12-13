@@ -3,9 +3,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OwnerTimeline } from '../../src/components/bloom/owner-timeline';
+import { CleanerDayDialog } from '../../src/components/bloom/cleaner-day-dialog';
+import { OwnerJob } from '../../src/components/bloom/owner-job';
 import { OwnerSupplySummary, OwnerSources } from '../../src/components/bloom/owner-listings';
 import { OwnerTotals, OwnerPlatformShare } from '../../src/components/bloom/owner-performance';
 import type { OwnerListing,OwnerMetricTotals } from '../../src/contracts/owner-hub';
+import type { CleanerJob } from '../../src/contracts';
+import type { CalendarAddCleaning } from '../../src/contracts/calendar-add';
+
+test('owner calendar and details hide Bloom rates even with an older job payload',()=>{
+ const job:CleanerJob={id:'j',propertyId:'p',propertyName:'Trumbull',cityId:'c',checkoutDate:'2030-01-01',startAt:'2030-01-01T16:00:00Z',endAt:'2030-01-01T20:00:00Z',timezone:'America/Detroit',status:'open',reviewRequired:false,version:1,soloRateCents:7500,sharedRateCents:3750,activeCleanerCount:1,myAssignmentId:null,myCompletedPayCents:null,changes:[],management:'bloom'};
+ const cleaning:CalendarAddCleaning={...job,management:'bloom',date:job.checkoutDate,startTime:'11:00',endTime:'15:00',eligibleForCheckout:false,eligibleToMove:false,assignedCleaners:[]};
+ const noop=()=>{};
+ const day=(hub:'owner'|'admin',current=job)=>renderToStaticMarkup(<CleanerDayDialog date={job.checkoutDate} jobs={[current]} creation={{hub,onCreated:noop}} onSelect={noop} onClose={noop}/>);
+ const detail=(current:CleanerJob)=>renderToStaticMarkup(<OwnerJob cleaning={{...cleaning,management:current.management!}} job={current} onChanged={noop} onReport={noop} onClose={noop}/>);
+ for(const html of [day('owner'),detail(job)]){
+  assert.match(html,/Trumbull/);
+  assert.doesNotMatch(html,/Cleaner payout|\$75\.00|\$37\.50/);
+ }
+ assert.match(day('admin'),/\$75\.00 solo/);
+ const ownTeam={...job,management:'private' as const};
+ assert.match(day('owner',ownTeam),/\$75\.00 total/);
+ assert.match(detail(ownTeam),/\$75\.00 total/);
+});
 const totals:OwnerMetricTotals={bookedNights:3,blockedNights:2,occupiedNights:5,unbookedNights:null,checkIns:1,occupancy:null,coverage:{status:'unknown',from:'2026-09-01',toExclusive:'2026-09-05',eligibleUnitNights:0,totalUnitNights:4,message:'Export horizon unknown.'},platformShare:[{platform:'airbnb',nights:3,share:.6},{platform:'unknown',nights:2,share:.4}]};
 test('exactly one timeline row per selected unit even with no imported stays',()=>{
  const html=renderToStaticMarkup(<OwnerTimeline properties={[{id:'a',name:'Unit A'},{id:'b',name:'Unit B'}]} blocks={[]} from="2026-09-01" toExclusive="2026-10-01" onSelect={()=>{}}/>);

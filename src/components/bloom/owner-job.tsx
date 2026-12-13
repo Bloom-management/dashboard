@@ -21,7 +21,7 @@ export function OwnerJob({cleaning,job,onChanged,onReport,onClose}:{cleaning:Cal
    <CheckoutChange key={`checkout:${job.id}:${job.version}`} job={job} onSaved={onChanged}/>
    <GeneralCleaningCard key={`general:${job.id}:${job.version}`} job={job} onChanged={onChanged}/>
    {job.jobInstructions&&<section aria-label="Job comments"><h3>Job comments</h3><p style={{whiteSpace:'pre-wrap'}}>{job.jobInstructions}</p></section>}
-   <section className="bloom-admin-card"><h3>Cleaner payout</h3><p>{job.management==='private'?`${money(job.soloRateCents)} total`:`Solo ${money(job.soloRateCents)} · Shared ${money(job.sharedRateCents)} per cleaner`}</p><p>{job.management==='private'?'Your cleaning team':'Bloom manages and pays the cleaners'}</p></section>
+   {job.management==='private'&&<section className="bloom-admin-card"><h3>Cleaner payout</h3><p>{money(job.soloRateCents)} total</p><p>Your cleaning team</p></section>}
    <JobChanges key={`changes:${job.id}:${job.version}`} job={job} scope="owner" onDone={()=>{onClose();onChanged();}} onFailed={onChanged}/>
    {job.status==='completed'&&<button type="button" className="bloom-button secondary" onClick={onReport}>View cleaning report</button>}
   </div>

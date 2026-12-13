@@ -28,7 +28,8 @@ function Editor({setup,propertyId,hasInstructions,reload}:{setup:Setup;propertyI
  const [prices,setPrices]=useState<Record<keyof Prices,string>>(()=>Object.fromEntries(PRICES.map(([k])=>[k,dollars(setup.pricing?.[k])])) as Record<keyof Prices,string>);
  const [busy,setBusy]=useState(false);const [error,setError]=useState<unknown>();const keys=useRef(new Map<string,string>());
  const parsed=Object.fromEntries(PRICES.map(([k])=>[k,cents(prices[k])])) as Record<keyof Prices,number|null>;
- const pricesValid=parsed.firstHostCents!=null&&parsed.firstHostCents>0&&parsed.additionalHostCents!=null&&parsed.additionalHostCents>=0&&parsed.firstPoolCents!=null&&parsed.firstPoolCents>0&&parsed.firstPoolCents%2===0&&parsed.additionalPoolCents!=null&&parsed.additionalPoolCents>=0&&parsed.additionalPoolCents%2===0;
+ const hiddenPool=setup.pricing!=null&&setup.pricing.firstPoolCents==null;
+ const pricesValid=parsed.firstHostCents!=null&&parsed.firstHostCents>0&&parsed.additionalHostCents!=null&&parsed.additionalHostCents>=0&&(hiddenPool||(parsed.firstPoolCents!=null&&parsed.firstPoolCents>0&&parsed.firstPoolCents%2===0&&parsed.additionalPoolCents!=null&&parsed.additionalPoolCents>=0&&parsed.additionalPoolCents%2===0));
  const pricesChanged=PRICES.some(([k])=>parsed[k]!==(setup.pricing?.[k]??null));
  const sharedChanged=shared.size!==setup.sharedKinds.length||setup.sharedKinds.some(k=>!shared.has(k));
  async function save(action:'shared'|'pricing',data:unknown){
@@ -44,7 +45,7 @@ function Editor({setup,propertyId,hasInstructions,reload}:{setup:Setup;propertyI
   <div className={styles.chips} role="group" aria-label="Shared spaces">{SHARED.map(([k,l])=><button key={k} type="button" aria-pressed={shared.has(k)} disabled={busy||!setup.canEdit} onClick={()=>setShared(s=>{const n=new Set(s);if(n.has(k))n.delete(k);else n.add(k);return n;})}>{l}</button>)}</div>
   {setup.canEdit&&<button type="button" className="bloom-button secondary" disabled={busy||!sharedChanged||shared.size===0} onClick={()=>void save('shared',{kinds:SHARED.filter(([k])=>shared.has(k)).map(([k])=>k)})}>Save shared spaces</button>}
   <h3>Cleaning prices</h3>
-  <div className={styles.priceGrid}>{PRICES.map(([k,label])=><label key={k}>{label}<input inputMode="decimal" disabled={busy||!setup.canEdit} value={prices[k]} onChange={e=>setPrices(p=>({...p,[k]:e.target.value}))}/></label>)}</div>
+  <div className={styles.priceGrid}>{PRICES.filter(([k])=>!hiddenPool||k.endsWith('HostCents')).map(([k,label])=><label key={k}>{label}<input inputMode="decimal" disabled={busy||!setup.canEdit} value={prices[k]} onChange={e=>setPrices(p=>({...p,[k]:e.target.value}))}/></label>)}</div>
   {setup.canEdit&&<button type="button" className="bloom-button secondary" disabled={busy||!pricesValid||!pricesChanged} onClick={()=>void save('pricing',parsed)}>Save cleaning prices</button>}
   <h3>Access</h3>
   <AccessInfo propertyId={propertyId} onSaved={reload}/>

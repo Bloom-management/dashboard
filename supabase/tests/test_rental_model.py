@@ -86,7 +86,8 @@ class RentalModel(unittest.TestCase):
   self.assertIn('NOT_FOUND',self.call(p,'read',sub=self.outsider).stderr)
   self.assertIn('NOT_FOUND',self.call(p,'split',{'rooms':[],'keep':0},sub=self.outsider).stderr)
   self.assertIn('FORBIDDEN',self.call(p,'read',sub=self.cleaner).stderr)
-  defaults=self.read(p)['splitDefaults']['pricing'];self.assertEqual(defaults['firstPoolCents'],6000)
+  defaults=self.read(p)['splitDefaults']['pricing'];self.assertNotIn('firstPoolCents',defaults)
+  self.assertEqual(self.read(p,self.admin)['splitDefaults']['pricing']['firstPoolCents'],6000)
   self.ok(self.split(p));self.assertIn('CONFLICT',self.split(p).stderr)
  def test_split_receipt_replays_and_admin_can_convert(self):
   p,_,_=self.unit();key='split-'+uuid.uuid4().hex
@@ -253,7 +254,7 @@ class RentalModel(unittest.TestCase):
   self.assertIn('VALIDATION_ERROR',self.setup_call(a,'pricing',{**PRICING,'firstPoolCents':4501}).stderr)
   self.assertIn('VALIDATION_ERROR',self.setup_call(a,'shared',{'kinds':['bedroom']}).stderr)
   key=uuid.uuid4().hex;first=self.ok(self.setup_call(a,'pricing',PRICING,key=key))
-  self.assertEqual(first['pricing'],PRICING);self.assertEqual(self.ok(self.setup_call(a,'pricing',PRICING,key=key)),first)
+  self.assertEqual(first['pricing'],{'firstHostCents':6500,'additionalHostCents':2500});self.assertEqual(self.ok(self.setup_call(a,'pricing',PRICING,key=key)),first)
   self.assertEqual(self.ok(self.setup_call(b,'pricing',{**PRICING,'firstHostCents':7000}))['pricing']['firstHostCents'],7000)
   self.assertEqual(scalar(f"select revision from house_visit_pricing where house_id='{house}';"),'1')
   self.assertEqual(sorted(self.ok(self.setup_call(a,'shared',{'kinds':['kitchen','bathroom','outdoor']}))['sharedKinds']),['bathroom','kitchen','outdoor'])
