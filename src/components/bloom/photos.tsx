@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {NotePhotoPreview} from './note-photo-preview';
 import {PhotoPicker} from './photo-picker';
 import {preparePhotoFile} from './photo-file';
-import {schedulePhotoUpload} from './photo-upload-scheduler';
+import {interruptedPhoto,photoStage} from './photo-upload-scheduler';
 import {Select} from '../ui/select';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -16,6 +16,10 @@ import { readPhotoDrafts, writePhotoDrafts } from './photo-drafts';
 
 /** Comments (supplies, maintenance, guest and item notes) allow at most this many photos. */
 export const MAX_NOTE_PHOTOS=5;
+function PhotoError({error,retry,message}:{error:unknown;retry?:()=>void;message:string}){
+ if(!interruptedPhoto(error))return <ErrorNotice error={error} retry={retry}/>;
+ return <div role="alert">{message}{retry&&<button type="button" className="bloom-button secondary" onClick={retry}>Try again</button>}</div>;
+}
 async function contentHash(file:Blob){const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');}
 
 export const categories: Record<PhotoCategory, string> = { bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', kitchen: 'Kitchen', living_room: 'Living room' };
@@ -47,7 +51,7 @@ export function Photo({ photo, jobId, label, onOpen, onRemove, disabled = false,
       {onRemove && <button type="button" className="bloom-photo-remove" aria-label={`Remove ${name} photo`} disabled={disabled} onClick={onRemove}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>}
     </div>
     <figcaption>{removing ? 'Removing…' : <>{name} · {label}{photo.state === 'ready' && <span aria-label="Photo saved"> · ✓</span>}</>}</figcaption>
-    {!!error && <ErrorNotice error={error} retry={() => setAttempt(value => value + 1)} />}
+    {!!error && <PhotoError message="Preview unavailable." error={error} retry={() => setAttempt(value => value + 1)} />}
     {viewing && <PhotoLightbox jobId={jobId} photos={[{ id: photo.id, label: `${name} · ${label}`, removable: !!onRemove }]} index={0} onIndex={() => {}} onRemove={onRemove ? () => { setViewing(false); onRemove(); } : undefined} onClose={() => setViewing(false)} />}
   </figure>;
 }
@@ -105,21 +109,21 @@ export function Photos({ job, user, integration, onCoverage, rooms, locked = fal
     const controller = new AbortController(); controllers.current.add(controller);
     update(item.id, { state: 'queued', error: undefined });
     try {
-      await schedulePhotoUpload(async()=>{
-      controller.signal.throwIfAborted();
-      update(item.id, { state: 'uploading', error: undefined });
+      const {signal}=controller;
       // Persist the ticket and stage across retries, including an uncertain finalize response.
-      const ticket = item.ticket ?? await prepareUpload(job.id, item.category, item.file, item.key, controller.signal, item.roomId,noteContext);
-      controller.signal.throwIfAborted();
-      update(item.id, { ticket });
+      const ticket = item.ticket ?? await photoStage(signal,()=>prepareUpload(job.id,item.category,item.file,item.key,signal,item.roomId,noteContext));
+      signal.throwIfAborted();
+      update(item.id, { ticket, state:'uploading' });
       if (!item.uploaded) {
-        await ticket.upload(item.file, progress => update(item.id, { progress }), controller.signal);
-        controller.signal.throwIfAborted();
+        await photoStage(signal,()=>{
+          update(item.id,{progress:0});
+          return ticket.upload(item.file,progress=>update(item.id,{progress}),signal);
+        });
+        signal.throwIfAborted();
         update(item.id, { uploaded: true, progress: 100 });
       }
-      await api.finalize(job.id, ticket.photoId, item.finalizeKey);
+      await photoStage(signal,()=>api.finalize(job.id,ticket.photoId,item.finalizeKey));
       if (!controller.signal.aborted) { update(item.id, { state: 'ready' }); collection.reload(); }
-      });
     } catch (error) {
       if (controller.signal.aborted) update(item.id,{state:'failed',error:new ApiError('NETWORK_ERROR','Upload paused. Retry when this cleaning is available.')});
       else {
@@ -171,13 +175,13 @@ export function Photos({ job, user, integration, onCoverage, rooms, locked = fal
     {previewTarget&&createPortal(<>
       {queue.filter(item=>!item.ticket||!removed.has(item.ticket.photoId)).map(item=><div key={item.id}>
         <NotePhotoPreview jobId={job.id} file={item.file} photoId={item.state==='ready'?item.ticket?.photoId:undefined} disabled={!canUpload||!!removing||item.state==='uploading'||item.state==='queued'} onRemove={canUpload?()=>void removePhoto(item.ticket?.photoId,item.id):undefined} status={item.state==='ready'?undefined:item.state==='failed'?'Upload failed':Math.round(item.progress)+'%'}/>
-        {item.state==='failed'&&<ErrorNotice error={item.error} retry={canUpload?()=>void upload(item):undefined}/>}
+        {item.state==='failed'&&<PhotoError message="Photo upload paused." error={item.error} retry={canUpload?()=>void upload(item):undefined}/>}
       </div>)}
       {collection.data?.filter(photo=>photo.state==='ready'&&!removed.has(photo.id)&&!queue.some(item=>item.ticket?.photoId===photo.id)).map(photo=><NotePhotoPreview key={photo.id} jobId={job.id} photoId={photo.id} disabled={!!removing} onRemove={canUpload&&photo.uploaderId===user.id?()=>void removePhoto(photo.id):undefined}/>)}
     </>,previewTarget)}
     {notice&&<p role="status" className="bloom-photo-notice">{notice}</p>}
     {preparing>0&&<p role="status">Preparing photo…</p>}
-    {!!collection.error&&<ErrorNotice error={collection.error} retry={collection.reload}/>}
+    {!!collection.error&&<PhotoError message="Could not refresh photos." error={collection.error} retry={collection.reload}/>}
     {!!fileError&&<ErrorNotice error={fileError}/>}
     {draftStorageError&&<p role="alert">Keep this window open until your photos finish uploading.</p>}
   </>;
@@ -187,7 +191,7 @@ export function Photos({ job, user, integration, onCoverage, rooms, locked = fal
   const gallery=viewing?shown(viewing.group||undefined).filter(photo=>photo.state==='ready'):[];
   const lightbox=viewing&&gallery.length?<PhotoLightbox jobId={job.id} removing={!!removing} photos={gallery.map(photo=>({id:photo.id,label:`${categories[photo.category]} · ${uploader(photo)}`,removable:removable(photo)}))} index={Math.min(viewing.index,gallery.length-1)} onIndex={index=>setViewing({...viewing,index})} onRemove={photoId=>void removePhoto(photoId).then(()=>{if(gallery.length<=1)setViewing(null);})} onClose={()=>setViewing(null)}/>:null;
   return <section className={`info-row${noteContext?"":" bloom-photo-section"}`} aria-label={noteContext?noteContext+' note photos':'Room photos'}>
-    {collection.loading && <Loading />}{!!collection.error && <ErrorNotice error={collection.error} retry={collection.reload} />}
+    {collection.loading && <Loading />}{!!collection.error && <PhotoError message="Could not refresh photos." error={collection.error} retry={collection.reload} />}
     {collection.data && rooms && <><p>{rooms.filter(room=>collection.data!.some(photo=>photo.roomId===room.id&&photo.state==='ready')).length} of {rooms.length} rooms ready</p><div className="bloom-room-grid">{rooms.map(room=><section className="bloom-room-card" key={room.id}><h3>{room.label}</h3><p role="status">{queue.some(item=>item.roomId===room.id&&item.state==='ready')?<><span aria-hidden="true">✓ </span>Photo saved</>:collection.data!.some(photo=>photo.roomId===room.id&&photo.state==='ready')?'Ready':'Ready photo needed'}</p><div className="bloom-room-photos">{shown(room.id).map((photo,index)=><Photo key={photo.id} photo={photo} jobId={job.id} label={uploader(photo)} disabled={!!removing} removing={removing===photo.id} onOpen={()=>setViewing({group:room.id,index})} onRemove={removable(photo)?()=>void removePhoto(photo.id):undefined}/>)}</div>{canUpload&&integration.prepareUpload&&<PhotoPicker label={'Add photo to '+room.label} onFiles={files=>add(files,room)}/>}</section>)}</div></>}
     {collection.data && !rooms && <>{!noteContext&&<ul className="bloom-coverage">{(rooms ?? Object.entries(categories).map(([id,label]) => ({id,label}))).map(room => { const count = collection.data!.filter(photo => photo.state === 'ready' && (rooms ? photo.roomId === room.id : photo.category === room.id)).length; return <li key={room.id}>{room.label}: {count ? `${count} ready` : 'Needed'}</li>; })}</ul>}<div className="bloom-photos">{shown().map((photo,index) => <Photo key={photo.id} photo={photo} jobId={job.id} label={uploader(photo)} disabled={!!removing} removing={removing===photo.id} onOpen={()=>setViewing({group:'',index})} onRemove={removable(photo)?()=>void removePhoto(photo.id):undefined} />)}</div>{shown().length === 0 && <p>No photos yet.</p>}</>}
     {canUpload && !rooms && (integration.prepareUpload ? <div className="bloom-form">{!noteContext&&<label>Room category<Select value={category} onChange={event => setCategory(event.target.value as PhotoCategory)}>{Object.entries(categories).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</Select></label>}{pickerTarget?createPortal(<PhotoPicker iconOnly onFiles={files=>add(files)}/>,pickerTarget):<PhotoPicker onFiles={files=>add(files)}/>}</div> : <p className="window-note">Photo upload is not available yet. Contact your admin.</p>)}
@@ -195,7 +199,9 @@ export function Photos({ job, user, integration, onCoverage, rooms, locked = fal
     {preparing>0&&<p role="status">Preparing photos…</p>}
     {!!fileError && <ErrorNotice error={fileError} />}
     {lightbox}
-    <div aria-live="polite">{queue.filter(item => item.state !== 'ready').map(item => <div className="bloom-upload" key={item.id}><span>{item.file.name} · {rooms?.find(room=>room.id===item.roomId)?.label ?? (noteContext?'Note attachment':categories[item.category])}</span><progress max="100" value={item.progress} aria-label={`Uploading ${item.file.name}`} /><span>{item.state === 'failed' ? 'Upload failed' : `${Math.round(item.progress)}%`}</span>{item.state === 'failed' && <ErrorNotice error={item.error} retry={canUpload ? () => void upload(item) : undefined} />}</div>)}</div>
+    <div aria-live="polite">{queue.filter(item => item.state !== 'ready').map(item => <div className="bloom-upload" key={item.id}><span>{item.file.name} · {rooms?.find(room=>room.id===item.roomId)?.label ?? categories[item.category]}</span><progress max="100" value={item.progress} aria-label={`Uploading ${item.file.name}`} />
+      {item.state==='failed'?<PhotoError message="Photo upload paused." error={item.error} retry={canUpload?()=>void upload(item):undefined}/>:<span>{Math.round(item.progress)}%</span>}
+    </div>)}</div>
   </section>;
 }
 

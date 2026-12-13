@@ -42,6 +42,7 @@ export function ConnectedHub({role,initialPropertyId}:{role:Role;initialProperty
      xhr.open('POST',url);xhr.timeout=60000;xhr.setRequestHeader('Authorization',`Bearer ${token}`);xhr.setRequestHeader('apikey',publicKey);xhr.setRequestHeader('Content-Type',bytes.type);xhr.setRequestHeader('x-upsert','false');
      xhr.upload.onprogress=e=>{if(e.lengthComputable)progress(Math.round(e.loaded/e.total*100));};
      xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300){progress(100);finish();return;}
+      if(xhr.status===408||xhr.status===429||xhr.status>=500){finish(new ApiError('SOURCE_UNAVAILABLE','Photo storage is busy. Retry this photo.'));return;}
       // Insert-only retry may encounter an object already uploaded before a lost response.
       // Server finalization still verifies identity, size, decoded bytes and assignment.
       let duplicate=false;try{const body=JSON.parse(xhr.responseText);duplicate=body.error==='Duplicate'||body.code==='Duplicate';}catch{}
