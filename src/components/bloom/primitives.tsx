@@ -43,7 +43,11 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 }
 export function Loading() { return <p className="bloom-notice" role="status">Loading…</p>; }
 export function Changes({ changes }: { changes: InlineChange[] }) {
-  return <>{changes.map(change => <p className="bloom-notice" key={change.id}><strong>{change.type === 'removed' ? 'Removed from source' : change.type === 'conflict' ? 'Booking conflict' : 'Booking changed'}</strong><br />{change.message}</p>)}</>;
+  if (!changes.length) return null;
+  return <details className="calendar-history">
+    <summary>View history ({changes.length})</summary>
+    <ol>{changes.map(change => <li key={change.id}>{change.message}</li>)}</ol>
+  </details>;
 }
 export type IconName = 'grid' | 'list' | 'left' | 'right' | 'close' | 'plus' | 'minus' | 'pin' | 'house' | 'trash' | 'arrow-left' | 'arrow-right' | 'arrow-up-right' | 'door' | 'bell' | 'bell-off' | 'bell-plus' | 'bell-ring' | 'lifebuoy' | 'filter';
 /**

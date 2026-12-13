@@ -1,9 +1,8 @@
 'use client';
 import type {CleanerJob} from '../../contracts';
 import type {CalendarAddCleaning} from '../../contracts/calendar-add';
-import {Changes} from './primitives';
 import {formatDate,formatTime,money} from './dates';
-import {CheckoutChange,reviewMessage,generalMessage} from './checkout-change';
+import {CheckoutChange,activeReview,ownerReview} from './checkout-change';
 import {GeneralCleaningCard} from './general-cleaning';
 import {JobChanges} from './job-changes';
 import styles from './admin-jobs.module.css';
@@ -15,8 +14,8 @@ export function OwnerJob({cleaning,job,onChanged,onReport,onClose}:{cleaning:Cal
   <div className="detail-hero"><h2>{job.propertyName}</h2><p>{formatDate(job.checkoutDate)} · {formatTime(job.startAt,job.timezone)}–{formatTime(job.endAt,job.timezone)} · {job.timezone}</p><p>{job.status} · {job.activeCleanerCount}/{job.capacity??2} assigned</p></div>
   <div className="detail-body">
    {job.status==='cancelled'&&job.movedToDate&&<p className="bloom-notice">Moved: {formatDate(job.checkoutDate)} → {formatDate(job.movedToDate)}.</p>}
-   <Changes changes={job.changes}/>
-   {job.reviewRequired&&<p role="alert" className="bloom-notice">{reviewMessage(job)}</p>}{!job.reviewRequired&&generalMessage(job)&&<p role="status" className="bloom-notice">{generalMessage(job)}</p>}
+   {activeReview(job)&&<p role="alert" className="bloom-notice">{ownerReview(job)}</p>}
+   {!job.reviewRequired&&job.generalCleaning&&job.generalReason&&<p role="status" className="bloom-notice">Now a common-space cleaning.</p>}
    {job.status!=='cancelled'&&<section className="bloom-admin-card"><h3>Who&apos;s working</h3><p>{names.length?names.join(', '):'No one assigned yet'}</p></section>}
    <CheckoutChange key={`checkout:${job.id}:${job.version}`} job={job} onSaved={onChanged}/>
    <GeneralCleaningCard key={`general:${job.id}:${job.version}`} job={job} onChanged={onChanged}/>

@@ -2,7 +2,7 @@ import React from 'react';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CheckoutChange, checkoutTarget, clockLabel, halfHour, halfHours, localClock, reviewLabel, reviewMessage } from '../../src/components/bloom/checkout-change';
+import { AdminCalendarNotice, CheckoutChange, checkoutTarget, clockLabel, halfHour, halfHours, localClock, reviewLabel, reviewMessage } from '../../src/components/bloom/checkout-change';
 import { CleanerDayDialog } from '../../src/components/bloom/cleaner-day-dialog';
 import type { CleanerJob } from '../../src/contracts';
 
@@ -15,6 +15,32 @@ test('review reasons say what the guest did, including booking conflicts', () =>
   assert.equal(reviewLabel({ reviewReason: 'conflict' }), 'Booking conflict');
   assert.equal(reviewMessage({ reviewReason: 'conflict' }), 'Overlapping reservations conflict on this date.');
   assert.equal(reviewLabel({ reviewReason: null }), 'Needs review');
+});
+
+test('admin sees one active conflict and a closed history; resolution keeps history only', () => {
+  const held: CleanerJob = { ...job, reviewRequired: true, reviewReason: 'conflict', changes: [
+    {id:'1', type:'removed', message:'Old cancellation', acknowledged:true},
+    {id:'2', type:'conflict', message:'Protected date', acknowledged:false},
+    {id:'3', type:'conflict', message:'Protected date', acknowledged:false},
+  ] };
+  const html = renderToStaticMarkup(<AdminCalendarNotice job={held}/>);
+  const [visible, history] = html.split('<details class="calendar-history">');
+  assert.match(visible, /Booking conflict/);
+  assert.equal(visible.match(/Protected date/g)?.length, 1);
+  assert.doesNotMatch(visible, /Old cancellation/);
+  assert.match(history, /View history \(3\).*Old cancellation/);
+  for (const resolved of [{...held, reviewRequired:false}, {...held, status:'completed' as const}]) {
+    const result = renderToStaticMarkup(<AdminCalendarNotice job={resolved}/>);
+    assert.doesNotMatch(result, /role="alert"/);
+    assert.match(result, /View history \(3\)/);
+  }
+  assert.equal(renderToStaticMarkup(<AdminCalendarNotice job={job}/>), '');
+});
+
+test('cleaner day list describes the pause, not the booking conflict', () => {
+  const html = renderToStaticMarkup(<CleanerDayDialog date={future} jobs={[{...job, reviewRequired:true, reviewReason:'conflict'}]} onSelect={()=>{}} onClose={()=>{}}/>);
+  assert.match(html, /Cleaning paused/);
+  assert.doesNotMatch(html, /conflict|overlapping reservations/i);
 });
 
 test('checkout change is offered only for open, unstarted cleanings', () => {

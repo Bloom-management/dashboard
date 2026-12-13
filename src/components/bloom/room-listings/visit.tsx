@@ -14,7 +14,7 @@ import {ButtonContent} from '../button-content';
 import {Select} from '../../ui/select';
 import {mayWithdraw,passesToBackup,withdrawLabel} from '../job-policy';
 import {formatTime,money} from '../dates';
-import {CheckoutChange,reviewMessage,generalMessage} from '../checkout-change';
+import {CheckoutChange,activeReview,ownerReview,AdminCalendarNotice,generalMessage} from '../checkout-change';
 import {GeneralCleaningCard} from '../general-cleaning';
 import {JobMaintenance,JobSupplies} from '../maintenance';
 import {useJobTeam} from '../cleaner-identity';
@@ -53,7 +53,7 @@ function RoomVisitManager({visit:v,user,integration,busy,error,editable,live,onC
  const current=v.job;const started=!!v.startedAt;const rooms=v.rooms.filter(r=>r.included);const uncovered=v.rooms.filter(r=>!r.included&&r.state!=='cancelled');
  const [referenceOpen,setReferenceOpen]=useState(false),[referenceStep,setReferenceStep]=useState(0);
  const day=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'}).format(new Date(`${current.checkoutDate}T12:00:00Z`));
- const kicker=current.status==='cancelled'?'Cancelled':current.reviewRequired?'Needs review':started?'In progress':current.generalCleaning?'Common-space cleaning':`${current.activeCleanerCount} of ${current.capacity??2} cleaners assigned`;
+ const kicker=current.status==='cancelled'?'Cancelled':activeReview(current)?'Needs review':started?'In progress':current.generalCleaning?'Common-space cleaning':`${current.activeCleanerCount} of ${current.capacity??2} cleaners assigned`;
  const open=current.status==='open';
  const showPay=user.role==='admin'||current.management==='private';
  const amount=v.hostChargeCents??(showPay?current.soloRateCents:null);
@@ -62,7 +62,7 @@ function RoomVisitManager({visit:v,user,integration,busy,error,editable,live,onC
   <div className={journey.layout}><section className={journey.task}><p className={journey.factsEyebrow}>{current.management==='private'?'Owner-managed cleaning':'Bloom Cleaning'} · Paid by {current.payerName??'Bloom'}</p>
    <header data-modal-header className={journey.heading}><div className={journey.headingRow}><span className={journey.kicker}>{kicker}</span>{amount!=null&&<strong>{money(amount)}</strong>}</div><h1>{day}</h1><p>{formatTime(current.startAt,current.timezone)}–{formatTime(current.endAt,current.timezone)} · {current.generalCleaning?'Shared areas':rooms.map(r=>r.identifier).join(' & ')||'No rooms included'}</p></header>
    <div className={journey.content}>
-    {current.reviewRequired&&<p role="alert" className={journey.attention}>{reviewMessage(current)} Starting and completion are paused.</p>}{!current.reviewRequired&&generalMessage(current)&&<p role="status" className={journey.attention}>{generalMessage(current)}</p>}
+    {user.role==='admin'?<AdminCalendarNotice job={current}/>:activeReview(current)&&!started&&<p role="alert" className={journey.attention}>{ownerReview(current)}</p>}{!current.reviewRequired&&generalMessage(current)&&<p role="status" className={journey.attention}>{user.role==='admin'?generalMessage(current):'Now a common-space cleaning.'}</p>}
     <GeneralCleaningCard job={current} admin={user.role==='admin'} onChanged={()=>onChanged()}/>
     {v.proposals.filter(p=>p.state==='pending').map(p=><div key={p.id} className={journey.panel}><strong>Added room: {p.rooms.join(' & ')}</strong><p>Awaiting cleaner acceptance{showPay&&` · ${money(p.oldPoolCents)} → ${money(p.newPoolCents)}`}</p></div>)}
     {uncovered.length>0&&<div className={journey.panel}><strong>Coverage to review: {uncovered.map(r=>r.identifier).join(' & ')}</strong><div className={styles.actions}><button className="bloom-button secondary" disabled={busy||!open} onClick={()=>onAction('coordinate')}>Request cleaner acceptance</button></div></div>}
@@ -101,7 +101,7 @@ function RoomVisitJourney({visit:v,user,busy,error,editable,live,onClose,onStart
   <div className={journey.layout}><section className={journey.task}><p className={journey.factsEyebrow}>{current.management==='private'?'Your cleaning team':'Bloom Cleaning'} · Paid by {current.payerName??'Bloom'}</p>
    <header data-modal-header className={journey.heading}><div className={journey.headingRow}><span className={journey.kicker}>{started?'In progress':'Assigned · Ready to start'}</span><button type="button" className={`bloom-button secondary ${journey.detailsButton}`} aria-haspopup="dialog" onClick={()=>setDetailsOpen(true)}>Job details and rates</button></div><h1>{started?'Make it guest-ready.':'You’re on this cleaning.'}</h1><p>{started?'Start cleaning opens your room photos and supplies checklist. The job stays in progress until you submit.':'Your slot is confirmed. Review the unit details, then start when you’re ready.'}</p></header>
    <div className={journey.content}>
-    {current.reviewRequired&&<p role="alert" className={journey.attention}>{reviewMessage(current)} Starting and completion are paused until a manager reviews it; your progress is kept.</p>}{!current.reviewRequired&&generalMessage(current)&&<p role="status" className={journey.attention}>{generalMessage(current)}</p>}
+    {activeReview(current)&&<p role="alert" className={journey.attention}>Cleaning paused. Your progress is saved.</p>}
     {current.generalCleaning&&<div className={journey.panel}><h2>Now a common-space cleaning</h2><div className={journey.panelRow}><p>Shared areas only</p>{v.generalDeclinable&&<button type="button" className="bloom-button secondary" disabled={busy} onClick={()=>{if(window.confirm('Decline this common-space cleaning?'))onDeclineGeneral();}}>Decline</button>}</div></div>}
     {v.proposals.filter(p=>p.state==='pending').map(p=><div key={p.id} className={journey.panel}><strong>Added room: {p.rooms.join(' & ')}</strong><p>{money(current.management==='private'&&current.myAgreedPayCents!=null?current.myAgreedPayCents:p.oldPoolCents/Math.max(current.activeCleanerCount,1))} → {money(current.management==='private'&&current.myAgreedPayCents!=null?current.myAgreedPayCents:p.newPoolCents/Math.max(current.activeCleanerCount,1))}</p><div className={styles.actions}><button className="bloom-button" disabled={busy||p.myAnswer===true} onClick={()=>onProposal(p.id,true)}>{p.myAnswer===true?'Accepted · Awaiting teammate':'Accept added room'}</button><button className="bloom-button secondary" disabled={busy} onClick={()=>onProposal(p.id,false)}>Decline added room</button></div></div>)}
     {started&&<div className={journey.panel}><h2>When you’re finished</h2><ol>{current.generalCleaning?<><li>Photograph every shared space.</li><li>Report the shared supplies.</li></>:<><li>Photograph every room and shared space.</li><li>Report the supplies for each room and Shared.</li></>}<li>Check maintenance and report issues.</li><li>Rate the guest, then complete the whole cleaning.</li></ol></div>}

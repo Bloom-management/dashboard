@@ -2,7 +2,7 @@
 import {useRef,useState} from 'react';
 import type {CleanerJob,ReviewReason} from '../../contracts';
 import {request} from './api';
-import {ErrorNotice} from './primitives';
+import {Changes,ErrorNotice} from './primitives';
 import {Select} from '../ui/select';
 import styles from './checkout-change.module.css';
 
@@ -19,6 +19,21 @@ const reviewLabels:Record<ReviewReason,string>={cancelled:'Guest cancelled',remo
 export function reviewLabel(job:Pick<CleanerJob,'reviewReason'>){return reviewLabels[job.reviewReason??'changed'];}
 /** What put a held cleaning on hold, in plain words. */
 export function reviewMessage(job:Pick<CleanerJob,'reviewReason'>){return reviewCopy[job.reviewReason??'changed'];}
+export function activeReview(job:CleanerJob){return job.status==='open'&&job.reviewRequired;}
+export function ownerReview(job:CleanerJob){
+ return job.reviewReason==='conflict'?'Confirm the cleaning schedule.':reviewMessage(job);
+}
+export function AdminCalendarNotice({job}:{job:CleanerJob}){
+ const held=activeReview(job);
+ if(!held&&!job.changes.length)return null;
+ const latest=job.changes.findLast(change=>!change.acknowledged);
+ return <section className={held?'bloom-notice':undefined}>
+  {held&&<div role="alert"><strong>{reviewLabel(job)}</strong>
+   {job.reviewReason==='conflict'&&<><br/>{latest?.type==='conflict'?latest.message:'Check the reservations for this cleaning date.'}</>}
+  </div>}
+  <Changes changes={job.changes}/>
+ </section>;
+}
 /** A room visit that became a common-space cleaning after a booking change says so. */
 export function generalMessage(job:Pick<CleanerJob,'generalCleaning'|'generalReason'>){return job.generalCleaning&&job.generalReason?`${reviewCopy[job.generalReason]} This will now be a common-space cleaning.`:null;}
 

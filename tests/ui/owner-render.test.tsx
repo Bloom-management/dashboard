@@ -25,6 +25,13 @@ test('owner calendar and details hide Bloom rates even with an older job payload
  const ownTeam={...job,management:'private' as const};
  assert.match(day('owner',ownTeam),/\$75\.00 total/);
  assert.match(detail(ownTeam),/\$75\.00 total/);
+ const held:CleanerJob={...job,reviewRequired:true,reviewReason:'conflict',changes:[{id:'1',type:'conflict',message:'Protected turnover',acknowledged:false}]};
+ for(const html of [day('owner',held),detail(held)]){
+  assert.match(html,/Confirm the cleaning schedule/);
+  assert.doesNotMatch(html,/Protected turnover|conflict|View history/i);
+ }
+ assert.match(detail(held),/Keep schedule/);
+ assert.doesNotMatch(detail({...held,reviewRequired:false}),/Confirm the cleaning schedule|Protected turnover|View history/);
 });
 const totals:OwnerMetricTotals={bookedNights:3,blockedNights:2,occupiedNights:5,unbookedNights:null,checkIns:1,occupancy:null,coverage:{status:'unknown',from:'2026-09-01',toExclusive:'2026-09-05',eligibleUnitNights:0,totalUnitNights:4,message:'Export horizon unknown.'},platformShare:[{platform:'airbnb',nights:3,share:.6},{platform:'unknown',nights:2,share:.4}]};
 test('exactly one timeline row per selected unit even with no imported stays',()=>{
