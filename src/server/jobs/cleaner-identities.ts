@@ -1,5 +1,6 @@
 import {clerkClient} from '@clerk/nextjs/server';
 import {profileAvatar} from '../../lib/avatar';
+import {profileName} from '../auth/profile-name';
 import {privilegedDatabase} from '../db/privileged';
 import {databaseError} from '../db/errors';
 
@@ -8,7 +9,7 @@ type Profile = {display_name: string | null; clerk_user_id: string} | null;
 
 /** Clerk names and avatars keyed by Clerk subject. Saved display names remain available during provider outages. */
 async function clerkProfiles(subjects: string[]) {
-  const names = new Map<string, string>(), avatars = new Map<string, string>();
+  const names = new Map<string, string>(), avatars = new Map<string, string>(), emails = new Map<string,string>();
   try {
     if (subjects.length) {
       const client = await clerkClient();
@@ -16,11 +17,13 @@ async function clerkProfiles(subjects: string[]) {
       for (const profile of profiles.data) {
         const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() || profile.username;
         if (name) names.set(profile.id, name);
+        const primary=profile.emailAddresses.find(address=>address.id===profile.primaryEmailAddressId);
+        if(primary)emails.set(profile.id,primary.emailAddress);
         avatars.set(profile.id, profileAvatar(profile));
       }
     }
   } catch { /* fall back to saved names */ }
-  return {names, avatars};
+  return {names, avatars, emails};
 }
 
 /**
@@ -38,12 +41,27 @@ export async function jobCleaners(jobId: string): Promise<JobCleaner[]> {
 
 /** Names and avatars for Bloom user IDs the caller is already authorized to see. Unknown IDs are omitted. */
 export async function cleanerIdentities(ids: string[]): Promise<Map<string, {displayName: string; avatarUrl: string | null}>> {
+  return identities(ids,false);
+}
+
+/** Admin billing only: never expose directory emails in job or cleaner responses. */
+export async function adminOwnerIdentities(ids:string[]){
+  return identities(ids,true);
+}
+
+async function identities(ids:string[],adminBilling:boolean){
   const result = new Map<string, {displayName: string; avatarUrl: string | null}>();
   if (!ids.length) return result;
   const users = await privilegedDatabase().from('users').select('id,display_name,clerk_user_id').in('id', ids);
   if (users.error) databaseError(users.error);
   const rows = (users.data ?? []) as {id: string; display_name: string | null; clerk_user_id: string}[];
-  const {names, avatars} = await clerkProfiles(rows.map(row => row.clerk_user_id));
-  for (const row of rows) result.set(row.id, {displayName: names.get(row.clerk_user_id) || row.display_name?.trim() || 'Cleaner', avatarUrl: avatars.get(row.clerk_user_id) ?? null});
+  const {names, avatars, emails} = await clerkProfiles(rows.map(row => row.clerk_user_id));
+  for (const row of rows) {
+    const subject=row.clerk_user_id;
+    const displayName=adminBilling
+      ? profileName(row.display_name) || profileName(names.get(subject)) || emails.get(subject) || 'Unnamed owner'
+      : names.get(subject) || row.display_name?.trim() || 'Cleaner';
+    result.set(row.id,{displayName,avatarUrl:avatars.get(subject)??null});
+  }
   return result;
 }

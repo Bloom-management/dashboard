@@ -9,6 +9,15 @@ export function invitationRole(invite:Invite):Role|null{
 export function pendingPeople(invites:Invite[]){
  const seen=new Set<string>();return [...invites].sort((a,b)=>b.createdAt-a.createdAt).filter(invite=>{const email=invite.emailAddress.toLowerCase();if(invite.status!=='pending'||seen.has(email))return false;seen.add(email);return true;}).map(invite=>({id:invite.id,email:invite.emailAddress,role:invitationRole(invite),createdAt:invite.createdAt}));
 }
+export async function pendingPeopleWithoutAccounts(invites:Invite[],lookup:(emails:string[])=>Promise<string[]>){
+ const people=pendingPeople(invites);
+ const existing=new Set<string>();
+ for(let i=0;i<people.length;i+=100){
+  const matches=await lookup(people.slice(i,i+100).map(person=>person.email));
+  for(const email of matches)existing.add(email.toLowerCase());
+ }
+ return people.filter(person=>!existing.has(person.email.toLowerCase()));
+}
 export function resendRole(invite:Invite){const role=invitationRole(invite);if(invite.status!=='pending')throw new BackendError('INVALID_STATE');return role;}
 
 export function resendMetadata(invite:Invite,actor:string,key:string){

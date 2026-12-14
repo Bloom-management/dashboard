@@ -1,4 +1,4 @@
-import { pendingPeople,resendRole,resendMetadata } from '../../../../server/auth/pending-invitations';
+import { pendingPeopleWithoutAccounts,resendRole,resendMetadata } from '../../../../server/auth/pending-invitations';
 import { adminIdentityClient } from '../../../../server/auth/admin-identity';
 import { requireAdmin } from '../../../../server/auth/session';
 import { privilegedDatabase } from '../../../../server/db/privileged';
@@ -33,7 +33,7 @@ export async function POST(request:Request){
     if(exact.some(invite=>invite.status==='pending'&&Date.now()-invite.createdAt<60000))throw new BackendError('CONFLICT');
    }else if(exact.some(invite=>invite.status==='pending'||invite.status==='accepted'))throw new BackendError('CONFLICT');
    const invite=await client.invitations.createInvitation({
-    emailAddress:email,notify:true,ignoreExisting:!!body.invitationId,
+    emailAddress:email,notify:true,ignoreExisting:!!body.invitationId,expiresInDays:3,
     redirectUrl:new URL(original?.publicMetadata?.bloomPropertyInvite?'/invitations':'/sign-up',process.env.NEXT_PUBLIC_APP_URL!).href,
     publicMetadata:original?resendMetadata(original,admin.id,key):{bloomInvite:{key,actor:admin.id,role,email}},
    });
@@ -49,5 +49,16 @@ export async function POST(request:Request){
 
 export async function GET(){return response(async()=>{
  await requireAdmin();const client=adminIdentityClient();
- try{const invites=[];let offset=0;for(;;){const page=await client.invitations.getInvitationList({status:'pending',limit:100,offset});invites.push(...page.data);offset+=page.data.length;if(!page.data.length||offset>=page.totalCount)break;}return pendingPeople(invites);}catch{throw new BackendError('SOURCE_UNAVAILABLE');}
+ try{
+  const invites=[];let offset=0;
+  for(;;){
+   const page=await client.invitations.getInvitationList({status:'pending',limit:100,offset});
+   invites.push(...page.data);offset+=page.data.length;
+   if(!page.data.length||offset>=page.totalCount)break;
+  }
+  return await pendingPeopleWithoutAccounts(invites,async emailAddress=>{
+   const {data}=await client.users.getUserList({emailAddress,limit:100});
+   return data.flatMap(user=>user.emailAddresses.map(address=>address.emailAddress));
+  });
+ }catch{throw new BackendError('SOURCE_UNAVAILABLE');}
 });}

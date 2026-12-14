@@ -3,15 +3,21 @@ import 'server-only';
 import { authenticatedDatabase, currentUser, requireAdmin } from '@/server/auth/session';
 import { mutation, uuid } from '@/server/db/http';
 import { userRpc } from '@/server/db/rpc';
-import { cleanerIdentities } from '@/server/jobs/cleaner-identities';
+import { adminOwnerIdentities, cleanerIdentities } from '@/server/jobs/cleaner-identities';
+import { profileName } from '@/server/auth/profile-name';
 import type { AdminOwnerBillingSummary, BillingHouse, CleanerPayouts, OwnerBillingDetail, PayoutDetail, PayoutSummary } from '@/contracts/payouts';
 
-async function withAvatars<T extends {id:string}>(people:T[]) {
+async function withAvatars<T extends {id:string;name:string}>(people:T[],adminBilling=false) {
   const result = [];
   for (let i=0; i<people.length; i+=100) {
     const batch = people.slice(i,i+100);
-    const profiles = await cleanerIdentities(batch.map(person=>person.id)).catch(()=>null);
-    result.push(...batch.map(person=>({...person,avatarUrl:profiles?.get(person.id)?.avatarUrl??null})));
+    const lookup=adminBilling?adminOwnerIdentities:cleanerIdentities;
+    const profiles = await lookup(batch.map(person=>person.id)).catch(()=>null);
+    result.push(...batch.map(person=>{
+      const profile=profiles?.get(person.id);
+      const name=adminBilling?profile?.displayName||profileName(person.name)||'Unnamed owner':person.name;
+      return {...person,name,avatarUrl:profile?.avatarUrl??null};
+    }));
   }
   return result;
 }
@@ -91,7 +97,7 @@ export async function ownerBillingDetail(): Promise<OwnerBillingDetail> {
 export async function adminBillingSummary() {
   await requireAdmin();
   const summary=await userRpc<AdminOwnerBillingSummary>('bloom_owner_billing');
-  return {...summary,owners:await withAvatars(summary.owners)};
+  return {...summary,owners:await withAvatars(summary.owners,true)};
 }
 export async function adminBillingDetail(ownerId:string) {
   await requireAdmin();

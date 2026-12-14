@@ -2,7 +2,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import type {CleanerJob} from '../../contracts';
 import {CalendarGrid,ErrorNotice} from './primitives';
-import {monthRange,shiftMonth} from './dates';
+import {monthRange,shiftMonth,todayIn} from './dates';
 import {useCalendar} from './use-calendar';
 import {Drawer,DrawerContent} from '../ui/drawer';
 
@@ -35,33 +35,64 @@ export function PhoneMonthSection({month,children,hint}:{month:string;children:R
  return <section className="phone-month" id={`phone-month-${month}`} aria-label={monthLabel(month)}><h2 className="phone-month-title">{monthLabel(month)}</h2>{hint}{children}</section>;
 }
 
+const around=(month:string)=>[-1,0,1,2].map(offset=>shiftMonth(month,offset));
+
 /** Google-Calendar-style vertical scroll of months; more months load at either end. */
 export function PhoneMonths({anchor,todayRequest,renderMonth}:{anchor:string;todayRequest:number;renderMonth:(month:string)=>ReactNode}){
- const [months,setMonths]=useState(()=>[shiftMonth(anchor,-1),anchor,shiftMonth(anchor,1),shiftMonth(anchor,2)]);
+ const [months,setMonths]=useState(()=>around(anchor));
+ const [lastRequest,setLastRequest]=useState(todayRequest);
+ if(todayRequest!==lastRequest){
+  setLastRequest(todayRequest);
+  const current=todayIn('America/Detroit').slice(0,7);
+  if(!months.includes(current))setMonths(around(current));
+ }
  const list=useRef<HTMLDivElement>(null),top=useRef<HTMLDivElement>(null),bottom=useRef<HTMLDivElement>(null);
- const prepend=useRef<{scroller:HTMLElement;height:number}|null>(null);
- const ready=useRef(false);
+ const prepend=useRef<{scroller:HTMLElement;first:Element;y:number}|null>(null);
  useLayoutEffect(()=>{
   // The pinned header height decides where a month lands when scrolled to.
   const header=document.querySelector<HTMLElement>('.app .topbar');if(header)document.documentElement.style.setProperty('--phone-header-height',`${header.offsetHeight+8}px`);
-  document.getElementById(`phone-month-${anchor}`)?.scrollIntoView({block:'start'});ready.current=true;
+  list.current?.querySelector(`#phone-month-${anchor}`)?.scrollIntoView({block:'start'});
  },[anchor]);
- // Keep the visible month in place when an earlier month is inserted above it.
- useLayoutEffect(()=>{const pending=prepend.current;if(!pending)return;prepend.current=null;pending.scroller.scrollTop+=pending.scroller.scrollHeight-pending.height;},[months]);
+ // Only correct the displacement left over after native scroll anchoring.
+ useLayoutEffect(()=>{
+  const pending=prepend.current;if(!pending)return;prepend.current=null;
+  if(pending.first.isConnected){
+   const delta=pending.first.getBoundingClientRect().top-pending.y;
+   if(Math.abs(delta)>0.5)pending.scroller.scrollTop+=delta;
+  }
+ },[months]);
  useEffect(()=>{
+  const scroller=scrollerOf(list.current);
+  const target=scroller===document.scrollingElement?window:scroller;
+  let nearTop=false,timer:number|undefined;
+  // Writing scrollTop during a fling stops momentum on mobile Safari.
+  const scheduleEarlier=()=>{
+   window.clearTimeout(timer);
+   if(!nearTop)return;
+   timer=window.setTimeout(()=>{
+    const first=top.current?.nextElementSibling;
+    if(!first||prepend.current)return;
+    prepend.current={scroller,first,y:first.getBoundingClientRect().top};
+    setMonths(current=>[shiftMonth(current[0],-2),shiftMonth(current[0],-1),...current]);
+   },120);
+  };
   const observer=new IntersectionObserver(entries=>{
-   if(!ready.current)return;
    for(const entry of entries){
-    if(!entry.isIntersecting)continue;
-    if(entry.target===bottom.current)setMonths(current=>[...current,shiftMonth(current[current.length-1],1),shiftMonth(current[current.length-1],2)]);
-    else if(entry.target===top.current&&!prepend.current){const scroller=scrollerOf(list.current);prepend.current={scroller,height:scroller.scrollHeight};setMonths(current=>[shiftMonth(current[0],-1),...current]);}
+    if(entry.target===top.current){nearTop=entry.isIntersecting;scheduleEarlier();}
+    else if(entry.isIntersecting&&entry.target===bottom.current)setMonths(current=>[...current,shiftMonth(current[current.length-1],1),shiftMonth(current[current.length-1],2)]);
    }
-  },{rootMargin:'400px 0px'});
+  },{rootMargin:'600px 0px'});
+  target.addEventListener('scroll',scheduleEarlier,{passive:true});
   if(top.current)observer.observe(top.current);if(bottom.current)observer.observe(bottom.current);
-  return()=>observer.disconnect();
+  return()=>{observer.disconnect();window.clearTimeout(timer);target.removeEventListener('scroll',scheduleEarlier);};
  },[]);
- // Today: bring today's month into view and centre today's cell.
- useEffect(()=>{if(!todayRequest)return;document.querySelector('.phone-months td[data-current-date]')?.scrollIntoView({block:'center',behavior:'smooth'});},[todayRequest]);
+ useLayoutEffect(()=>{
+  if(!todayRequest)return;
+  const date=todayIn('America/Detroit');
+  const section=list.current?.querySelector(`#phone-month-${date.slice(0,7)}`);
+  const day=section?.querySelector(`[data-calendar-date="${date}"]`)?.closest('td')??section?.querySelector('td[data-current-date]:not([data-outside])');
+  (day??section)?.scrollIntoView({block:day?'center':'start',behavior:'instant'});
+ },[todayRequest]);
  return <div ref={list} className="phone-months"><div ref={top} className="phone-months-edge" aria-hidden="true"/>{months.map(month=><div key={month}>{renderMonth(month)}</div>)}<div ref={bottom} className="phone-months-edge" aria-hidden="true"/></div>;
 }
 

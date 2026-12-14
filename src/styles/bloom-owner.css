@@ -757,7 +757,7 @@
 @media(max-width:700px) {
  .bloom-owner .owner-listings-split { height:auto; min-height:0; overflow:visible; }
  .bloom-owner .owner-listings-rail { max-height:200px; padding-bottom:10px; }
- .bloom-owner .owner-listing-detail { max-height:70dvh; }
+ .bloom-owner .owner-listing-detail { height:auto; overflow:visible; overscroll-behavior:auto; padding:0 0 max(24px,env(safe-area-inset-bottom)); }
 }
 .bloom-owner .owner-event-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px; }
 /* Fill the actual remaining layout height instead of subtracting a guessed header size. */
@@ -831,7 +831,6 @@
  .bloom-owner.app:has(.owner-listings-main) { height:auto; min-height:100dvh; overflow:visible; }
  .bloom-owner:has(.owner-listings-main) > .body { flex:0 0 auto; overflow:visible; }
  .bloom-owner .owner-listings-main { flex:0 0 auto; overflow:visible; }
- .bloom-owner .owner-listings-main .owner-listing-detail { height:auto; max-height:none; overflow:visible; overscroll-behavior:auto; padding-bottom:max(24px,env(safe-area-inset-bottom)); }
 }
 
 .bloom-owner .owner-property-select { position:absolute; inset:0; border:0; background:transparent; border-radius:var(--r-lg); cursor:pointer; }

@@ -218,6 +218,13 @@
   .payout-summary { padding:20px; border-radius:20px; }
   .payout-table th,.payout-table td { padding:14px 10px; font-size:13px; }
   .payout-table th:first-child { width:40%; }
+  .admin-payouts[aria-label="Owner billing"] .payout-table-wrap { overflow-x:auto; }
+  .admin-payouts[aria-label="Owner billing"] .payout-table :is(th,td) { padding:14px 5px; }
+  .admin-payouts[aria-label="Owner billing"] .payout-table th:first-child { width:auto; padding-left:10px; }
+  .admin-payouts[aria-label="Owner billing"] .payout-table thead th { overflow-wrap:normal; font-size:11px; letter-spacing:0; }
+  .admin-payouts[aria-label="Owner billing"] .payout-table td { white-space:nowrap; }
+  .admin-payouts[aria-label="Owner billing"] .payout-ach-pill { padding:4px 7px; }
+  .admin-payouts[aria-label="Owner billing"] .payout-ach-pill.connected { white-space:normal; }
   .payout-person { gap:6px; }
   .payout-person .payout-avatar { width:26px; height:26px; }
   .payout-toolbar { gap:12px; }
